@@ -5,7 +5,7 @@
 A real page usually keeps the controller that `onMapCreated` hands over, for
 imperative calls such as moving the camera:
 
-```dart
+```dart @example /test/doc/map_and_overlays_page.dart#map-page
 import 'package:mapkit_flutter/mapkit_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -75,7 +75,7 @@ Models override `==`, so they can't be used in `const {…}` set literals — bu
 the set without `const`. `copyWith` clears a nullable field when you pass `null`
 explicitly:
 
-```dart
+```dart @example /test/doc/map_and_overlays.dart#untitled
 MKPointAnnotation untitled(MKPointAnnotation annotation) =>
     annotation.copyWith(title: null);
 ```
@@ -87,7 +87,7 @@ The widget mirrors `MKMapView`. The base style is a sealed
 view-level switches are direct parameters with their `MKMapView` property names.
 Here the function's parameters stand in for your app's state:
 
-```dart
+```dart @example /test/doc/map_and_overlays.dart#campus-map
 MKMapView campusMap({
   required MKMapCamera camera,
   required MKCoordinateRegion campus,
@@ -141,7 +141,7 @@ with its `MKAnnotationView` presentation (`alpha`, `isDraggable`, `zPriority`,
 `clusteringIdentifier`…) — Flutter is declarative, so there is no separate view
 object.
 
-```dart
+```dart @example /test/doc/map_and_overlays.dart#places
 Future<Set<MKPointAnnotation>> places({
   required BuildContext context,
   required Coordinate home,
@@ -212,7 +212,7 @@ and circles, `lineCap`, `lineJoin`, `lineDashPattern` and `gradientColors` on
 polylines. Caps and joins (`CGLineCap`, `CGLineJoin`) default to round, as in
 MapKit's path renderers.
 
-```dart
+```dart @example /test/doc/map_and_overlays.dart#overlays
 MKMapView overlays({
   required MKMapCamera camera,
   required List<Coordinate> route,
@@ -277,7 +277,7 @@ it could never fire. Polyline hit-testing covers the visible stroke (half the
 Tile overlays go through the controller (`MKTileOverlay(urlTemplate:)`
 semantics, with the renderer's `alpha` merged in):
 
-```dart
+```dart @example /test/doc/map_and_overlays.dart#tile-overlay
 Future<void> addOsm(MKMapViewController controller) async {
   await controller.addTileOverlay(
     MKTileOverlay(

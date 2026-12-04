@@ -21,7 +21,7 @@ Your app must target at least **iOS 17** and **macOS 14**, higher than Flutter's
 defaults ([Setup](doc/setup.md#requirements) shows where). Building `MKMapView`
 on Android or web throws `MapKitUnsupportedPlatformException`.
 
-```dart
+```dart @example /test/doc/readme_quick_start.dart#quick-start
 import 'package:mapkit_flutter/mapkit_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 

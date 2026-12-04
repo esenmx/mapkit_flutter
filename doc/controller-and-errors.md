@@ -5,7 +5,7 @@
 `MKMapViewController` is `MKMapView`'s imperative surface. You get it from
 `onMapCreated`, and every member returns a `Future`:
 
-```dart
+```dart @example /test/doc/controller_and_errors.dart#tour
 Future<void> tour(
   MKMapViewController controller,
   Coordinate coordinate,
@@ -92,7 +92,7 @@ google_maps_flutter terms, the exported `CameraConveniences` extension layers
 that dialect on top — implemented purely over the canonical calls, no extra
 platform surface:
 
-```dart
+```dart @example /test/doc/controller_and_errors.dart#frame
 Future<void> frame(
   MKMapViewController controller,
   Set<MKPointAnnotation> annotations,
@@ -150,7 +150,7 @@ the native `message` / `details`:
 | `unavailable-poi-category` | a `MKPointOfInterestFilter` naming a category newer than the running OS (iOS 18 / macOS 15 values) |
 | `invalid-argument` | a zoom range or camera boundary MapKit rejects |
 
-```dart
+```dart @example /test/doc/controller_and_errors.dart#snapshot
 Future<void> snapshot(MKMapViewController controller) async {
   try {
     final png = await controller.takeSnapshot();

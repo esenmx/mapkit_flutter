@@ -6,6 +6,8 @@ marker in place, a geodesic gradient polyline, a polygon, a circle, the three
 `MKMapConfiguration` styles, zoom buttons, fit-to-annotations, Look Around, and
 snapshots. See [`lib/main.dart`](lib/main.dart).
 
+<!-- no-compile -->
+
 ```dart
 MKMapView(
   initialCamera: MKMapCamera.withZoomLevel(

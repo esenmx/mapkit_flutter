@@ -186,7 +186,7 @@ jobs:
       - name: Mocks match the annotations
         # Blank-line-insensitive: analyzer/source_gen versions differ in blank lines after the header.
         run: |
-          dart run build_runner build --delete-conflicting-outputs
+          dart run build_runner build
           git show HEAD:test/mk_map_view_controller_mock_test.mocks.dart | diff -B - test/mk_map_view_controller_mock_test.mocks.dart
   example-apple:
     name: example (iOS + macOS builds, native tests, macOS integration)

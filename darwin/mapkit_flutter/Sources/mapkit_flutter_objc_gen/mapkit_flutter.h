@@ -899,6 +899,28 @@ typedef SWIFT_ENUM(NSInteger, PlatformPointOfInterestCategory, closed) {
   PlatformPointOfInterestCategoryTennis = 71,
 /// iOS 18 / macOS 15.
   PlatformPointOfInterestCategoryVolleyball = 72,
+/// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryAirportTerminal = 73,
+/// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryAutomotiveDealership = 74,
+/// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryCommercialVehicleDealership = 75,
+/// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryInformationBooth = 76,
+/// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryMotorbikeDealership = 77,
+/// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryPicnicArea = 78,
+/// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryRangerStation = 79,
+/// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryRestArea = 80,
+/// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryScenicView = 81,
+/// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryTicketOffice = 82,
+/// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryVisitorCenter = 83,
 };
 
 /// Generated bridge class from Pigeon that moves data from Swift to Objective-C.

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Breaking
+
+- **`MKPointOfInterestCategory` gains Apple's 11 iOS 27 / macOS 27 categories**:
+  `airportTerminal`, `automotiveDealership`, `commercialVehicleDealership`,
+  `informationBooth`, `motorbikeDealership`, `picnicArea`, `rangerStation`,
+  `restArea`, `scenicView`, `ticketOffice` and `visitorCenter`. An exhaustive
+  `switch` over the enum no longer compiles until it handles them. On an older
+  OS a filter naming one fails with `MapKitPlatformException`
+  (`unavailable-poi-category`), like the iOS 18 / macOS 15 values, and the error
+  message names the OS release the category needs. On iOS 27 / macOS 27 a
+  selected `MKMapFeature` reports these categories in `pointOfInterestCategory`
+  instead of `null`.
+
 ## 0.6.2 - 2026-11-28
 
 ### Changed

@@ -261,7 +261,7 @@ class FlutterMapView: MKMapView, PlatformGestureRecognizerDelegate {
                 guard let mk = category(wire) else {
                     throw mapKitError(
                         .unavailablePoiCategory,
-                        "MKPointOfInterestCategory.\(wire) needs iOS 18 / macOS 15.")
+                        "MKPointOfInterestCategory.\(wire) needs \(wire.introducedIn).")
                 }
                 return mk
             }

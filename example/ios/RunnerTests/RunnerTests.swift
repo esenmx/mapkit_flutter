@@ -530,3 +530,73 @@ final class CalloutTests: XCTestCase {
         XCTAssertTrue(labels(view).contains("Changed"), "stale callout: \(labels(view))")
     }
 }
+
+/// The iOS 27 categories are matched by raw value: CI compiles with an SDK
+/// that predates their symbols.
+private let iOS27Categories: [(PlatformPointOfInterestCategory, String)] = [
+    (.airportTerminal, "MKPOICategoryAirportTerminal"),
+    (.automotiveDealership, "MKPOICategoryAutomotiveDealership"),
+    (.commercialVehicleDealership, "MKPOICategoryCommercialVehicleDealership"),
+    (.informationBooth, "MKPOICategoryInformationBooth"),
+    (.motorbikeDealership, "MKPOICategoryMotorbikeDealership"),
+    (.picnicArea, "MKPOICategoryPicnicArea"),
+    (.rangerStation, "MKPOICategoryRangerStation"),
+    (.restArea, "MKPOICategoryRestArea"),
+    (.scenicView, "MKPOICategoryScenicView"),
+    (.ticketOffice, "MKPOICategoryTicketOffice"),
+    (.visitorCenter, "MKPOICategoryVisitorCenter"),
+]
+
+final class PointOfInterestCategoryTests: XCTestCase {
+    func testEveryCategoryRoundTripsWhereTheOSHasIt() {
+        for wire in PlatformPointOfInterestCategory.allCases {
+            guard let mk = wire.mkCategory else { continue }
+            XCTAssertEqual(PlatformPointOfInterestCategory(mkCategory: mk), wire, "\(wire)")
+        }
+    }
+
+    func testIOS27CategoriesMapToMapKitsRawValuesOnlyOnIOS27() {
+        for (wire, rawValue) in iOS27Categories {
+            if #available(iOS 27.0, *) {
+                XCTAssertEqual(wire.mkCategory?.rawValue, rawValue, "\(wire)")
+                XCTAssertEqual(PlatformPointOfInterestCategory(mkCategory: MKPointOfInterestCategory(rawValue: rawValue)), wire)
+            } else {
+                XCTAssertNil(wire.mkCategory, "\(wire)")
+            }
+        }
+    }
+
+    #if compiler(>=6.4)
+    /// Guards the raw-value strings against the SDK 27 symbols they stand in for.
+    func testIOS27CategoriesMatchTheSDKSymbols() {
+        guard #available(iOS 27.0, *) else { return }
+        let expected: [(PlatformPointOfInterestCategory, MKPointOfInterestCategory)] = [
+            (.airportTerminal, .airportTerminal),
+            (.automotiveDealership, .automotiveDealership),
+            (.commercialVehicleDealership, .commercialVehicleDealership),
+            (.informationBooth, .informationBooth),
+            (.motorbikeDealership, .motorbikeDealership),
+            (.picnicArea, .picnicArea),
+            (.rangerStation, .rangerStation),
+            (.restArea, .restArea),
+            (.scenicView, .scenicView),
+            (.ticketOffice, .ticketOffice),
+            (.visitorCenter, .visitorCenter),
+        ]
+        for (wire, mk) in expected {
+            XCTAssertEqual(wire.mkCategory, mk, "\(wire)")
+        }
+    }
+    #endif
+
+    func testUnavailableCategoryErrorNamesTheOSThatIntroducedIt() {
+        for (wire, os) in [(PlatformPointOfInterestCategory.golf, "iOS 18 / macOS 15"), (.picnicArea, "iOS 27 / macOS 27")] {
+            let filter = PlatformPointOfInterestFilter(mode: .including, categories: [.cafe, wire])
+            XCTAssertThrowsError(try FlutterMapView.poiFilter(from: filter, category: { $0 == wire ? nil : $0.mkCategory })) { error in
+                let error = error as? MapKitHostError
+                XCTAssertEqual(error?.code, "unavailable-poi-category")
+                XCTAssertEqual(error?.message, "MKPointOfInterestCategory.\(wire) needs \(os).")
+            }
+        }
+    }
+}

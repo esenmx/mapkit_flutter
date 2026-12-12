@@ -22,8 +22,8 @@ typedef MKUserTrackingMode = PlatformUserTrackingMode;
 
 /// `MKPointOfInterestCategory` — categories for `MKPointOfInterestFilter`.
 ///
-/// Values documented as iOS 18 / macOS 15 need that OS: a filter naming one
-/// on an older OS fails with a `MapKitPlatformException`
+/// Values documented as iOS 18 / macOS 15 or iOS 27 / macOS 27 need that OS:
+/// a filter naming one on an older OS fails with a `MapKitPlatformException`
 /// (`unavailable-poi-category`) instead of silently dropping it.
 typedef MKPointOfInterestCategory = PlatformPointOfInterestCategory;
 

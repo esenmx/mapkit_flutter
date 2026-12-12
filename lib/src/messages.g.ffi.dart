@@ -7279,7 +7279,40 @@ enum PlatformPointOfInterestCategory {
   PlatformPointOfInterestCategoryTennis(71),
 
   /// iOS 18 / macOS 15.
-  PlatformPointOfInterestCategoryVolleyball(72);
+  PlatformPointOfInterestCategoryVolleyball(72),
+
+  /// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryAirportTerminal(73),
+
+  /// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryAutomotiveDealership(74),
+
+  /// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryCommercialVehicleDealership(75),
+
+  /// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryInformationBooth(76),
+
+  /// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryMotorbikeDealership(77),
+
+  /// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryPicnicArea(78),
+
+  /// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryRangerStation(79),
+
+  /// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryRestArea(80),
+
+  /// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryScenicView(81),
+
+  /// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryTicketOffice(82),
+
+  /// iOS 27 / macOS 27.
+  PlatformPointOfInterestCategoryVisitorCenter(83);
 
   final int value;
   const PlatformPointOfInterestCategory(this.value);
@@ -7359,6 +7392,17 @@ enum PlatformPointOfInterestCategory {
         70 => PlatformPointOfInterestCategorySwimming,
         71 => PlatformPointOfInterestCategoryTennis,
         72 => PlatformPointOfInterestCategoryVolleyball,
+        73 => PlatformPointOfInterestCategoryAirportTerminal,
+        74 => PlatformPointOfInterestCategoryAutomotiveDealership,
+        75 => PlatformPointOfInterestCategoryCommercialVehicleDealership,
+        76 => PlatformPointOfInterestCategoryInformationBooth,
+        77 => PlatformPointOfInterestCategoryMotorbikeDealership,
+        78 => PlatformPointOfInterestCategoryPicnicArea,
+        79 => PlatformPointOfInterestCategoryRangerStation,
+        80 => PlatformPointOfInterestCategoryRestArea,
+        81 => PlatformPointOfInterestCategoryScenicView,
+        82 => PlatformPointOfInterestCategoryTicketOffice,
+        83 => PlatformPointOfInterestCategoryVisitorCenter,
         _ => throw ArgumentError(
           'Unknown value for PlatformPointOfInterestCategory: $value',
         ),

@@ -595,6 +595,28 @@ fileprivate enum PigeonEngineKeys {
   case tennis = 71
   /// iOS 18 / macOS 15.
   case volleyball = 72
+  /// iOS 27 / macOS 27.
+  case airportTerminal = 73
+  /// iOS 27 / macOS 27.
+  case automotiveDealership = 74
+  /// iOS 27 / macOS 27.
+  case commercialVehicleDealership = 75
+  /// iOS 27 / macOS 27.
+  case informationBooth = 76
+  /// iOS 27 / macOS 27.
+  case motorbikeDealership = 77
+  /// iOS 27 / macOS 27.
+  case picnicArea = 78
+  /// iOS 27 / macOS 27.
+  case rangerStation = 79
+  /// iOS 27 / macOS 27.
+  case restArea = 80
+  /// iOS 27 / macOS 27.
+  case scenicView = 81
+  /// iOS 27 / macOS 27.
+  case ticketOffice = 82
+  /// iOS 27 / macOS 27.
+  case visitorCenter = 83
 }
 
 /// Map features the user can select (`MKMapFeatureOptions`).

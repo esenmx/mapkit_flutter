@@ -38,8 +38,28 @@ void main() {
   });
 
   group('MKPointOfInterestCategory', () {
-    test('covers the 40 original and 33 iOS 18 / macOS 15 categories', () {
-      check(MKPointOfInterestCategory.values).length.equals(73);
+    test('covers the 40 original, 33 iOS 18 / macOS 15 and 11 iOS 27 / '
+        'macOS 27 categories', () {
+      check(MKPointOfInterestCategory.values).length.equals(84);
+    });
+
+    test('appends the iOS 27 / macOS 27 categories after the iOS 18 ones, so '
+        'existing wire indices stay put', () {
+      check(MKPointOfInterestCategory.volleyball.index).equals(72);
+      check(MKPointOfInterestCategory.values.skip(73).map((c) => c.name))
+          .deepEquals([
+            'airportTerminal',
+            'automotiveDealership',
+            'commercialVehicleDealership',
+            'informationBooth',
+            'motorbikeDealership',
+            'picnicArea',
+            'rangerStation',
+            'restArea',
+            'scenicView',
+            'ticketOffice',
+            'visitorCenter',
+          ]);
     });
 
     test('an iOS 18 category round-trips through a filter', () {

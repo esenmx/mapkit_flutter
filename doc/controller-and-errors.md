@@ -147,7 +147,7 @@ the native `message` / `details`:
 | `unsupported-platform` | `openLookAround` on macOS |
 | `duplicate-id` | `addTileOverlay` with an id already on the map |
 | `invalid-icon` | annotation image bytes that don't decode, or an unknown SF Symbol |
-| `unavailable-poi-category` | a `MKPointOfInterestFilter` naming a category newer than the running OS (iOS 18 / macOS 15 values) |
+| `unavailable-poi-category` | a `MKPointOfInterestFilter` naming a category newer than the running OS (iOS 18 / macOS 15 and iOS 27 / macOS 27 values) |
 | `invalid-argument` | a zoom range or camera boundary MapKit rejects |
 
 ```dart @example /test/doc/controller_and_errors.dart#snapshot

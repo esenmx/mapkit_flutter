@@ -297,6 +297,39 @@ enum PlatformPointOfInterestCategory {
 
   /// iOS 18 / macOS 15.
   volleyball,
+
+  /// iOS 27 / macOS 27.
+  airportTerminal,
+
+  /// iOS 27 / macOS 27.
+  automotiveDealership,
+
+  /// iOS 27 / macOS 27.
+  commercialVehicleDealership,
+
+  /// iOS 27 / macOS 27.
+  informationBooth,
+
+  /// iOS 27 / macOS 27.
+  motorbikeDealership,
+
+  /// iOS 27 / macOS 27.
+  picnicArea,
+
+  /// iOS 27 / macOS 27.
+  rangerStation,
+
+  /// iOS 27 / macOS 27.
+  restArea,
+
+  /// iOS 27 / macOS 27.
+  scenicView,
+
+  /// iOS 27 / macOS 27.
+  ticketOffice,
+
+  /// iOS 27 / macOS 27.
+  visitorCenter,
 }
 
 /// Map features the user can select (`MKMapFeatureOptions`).

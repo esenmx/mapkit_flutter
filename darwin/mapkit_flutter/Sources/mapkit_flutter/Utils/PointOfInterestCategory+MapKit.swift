@@ -143,6 +143,64 @@ extension PlatformPointOfInterestCategory {
         case .volleyball:
             if #available(iOS 18.0, macOS 15.0, *) { return .volleyball }
             return nil
+        // iOS 27 / macOS 27: raw values, not SDK symbols, which SDKs before 27
+        // lack; an app built with an older Xcode still maps them on OS 27.
+        case .airportTerminal:
+            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryAirportTerminal") }
+            return nil
+        case .automotiveDealership:
+            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryAutomotiveDealership") }
+            return nil
+        case .commercialVehicleDealership:
+            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryCommercialVehicleDealership") }
+            return nil
+        case .informationBooth:
+            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryInformationBooth") }
+            return nil
+        case .motorbikeDealership:
+            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryMotorbikeDealership") }
+            return nil
+        case .picnicArea:
+            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryPicnicArea") }
+            return nil
+        case .rangerStation:
+            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryRangerStation") }
+            return nil
+        case .restArea:
+            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryRestArea") }
+            return nil
+        case .scenicView:
+            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryScenicView") }
+            return nil
+        case .ticketOffice:
+            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryTicketOffice") }
+            return nil
+        case .visitorCenter:
+            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryVisitorCenter") }
+            return nil
+        }
+    }
+
+    /// The OS release that introduced the category, named in the
+    /// `unavailable-poi-category` error.
+    var introducedIn: String {
+        switch self {
+        case .airportTerminal, .automotiveDealership, .commercialVehicleDealership, .informationBooth,
+             .motorbikeDealership, .picnicArea, .rangerStation, .restArea, .scenicView, .ticketOffice,
+             .visitorCenter:
+            return "iOS 27 / macOS 27"
+        case .animalService, .automotiveRepair, .baseball, .basketball, .beauty, .bowling, .castle,
+             .conventionCenter, .distillery, .fairground, .fishing, .fortress, .golf, .goKart, .hiking,
+             .kayaking, .landmark, .mailbox, .miniGolf, .musicVenue, .nationalMonument, .planetarium,
+             .rockClimbing, .rvPark, .skatePark, .skating, .skiing, .soccer, .spa, .surfing, .swimming,
+             .tennis, .volleyball:
+            return "iOS 18 / macOS 15"
+        case .airport, .amusementPark, .aquarium, .atm, .bakery, .bank, .beach, .brewery, .cafe, .campground,
+             .carRental, .evCharger, .fireStation, .fitnessCenter, .foodMarket, .gasStation, .hospital, .hotel,
+             .laundry, .library, .marina, .movieTheater, .museum, .nationalPark, .nightlife, .park, .parking,
+             .pharmacy, .police, .postOffice, .publicTransport, .restaurant, .restroom, .school, .stadium,
+             .store, .theater, .university, .winery, .zoo:
+            return "iOS 13 / macOS 10.15"
         }
     }
 

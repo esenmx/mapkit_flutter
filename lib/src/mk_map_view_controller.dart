@@ -167,7 +167,12 @@ abstract interface class MKMapViewController {
 /// to cover the public API, and so their signatures can change without
 /// breaking mocks.
 @internal
-final class MKMapViewControllerImpl implements MKMapViewController {
+final class MKMapViewControllerImpl._(
+  final MapKitHostApi _host,
+  final MapKitFlutterApi _eventHandler,
+  final String _channelSuffix, {
+  required final bool _useNativeInterop,
+}) implements MKMapViewController {
   /// Creates the controller for a platform view.
   ///
   /// [hostApi] is injectable for tests; in production it binds to the native
@@ -194,13 +199,6 @@ final class MKMapViewControllerImpl implements MKMapViewController {
     return ._(host, eventHandler, suffix, useNativeInterop: useNativeInterop);
   }
 
-  new _(
-    this._host,
-    this._eventHandler,
-    this._channelSuffix, {
-    required this._useNativeInterop,
-  });
-
   /// Test-only hook for widget tests that drive `UiKitView`/`AppKitView`
   /// without a live native host. Read only inside `assert`, so release builds
   /// compile it out and Dart AOT + `@RecordUse` can tree-shake unused bindings.
@@ -208,10 +206,6 @@ final class MKMapViewControllerImpl implements MKMapViewController {
   static MapKitHostApi Function(int viewId, MapKitFlutterApi eventHandler)?
   debugPlatformHostFactory;
 
-  final MapKitHostApi _host;
-  final String _channelSuffix;
-  final MapKitFlutterApi _eventHandler;
-  final bool _useNativeInterop;
   bool _disposed = false;
 
   /// The host→Flutter event handler, exposed for unit tests to simulate

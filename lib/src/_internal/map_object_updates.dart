@@ -4,13 +4,11 @@ import 'package:meta/meta.dart';
 /// keyed by a stable string id. Shared by annotations and every overlay type so
 /// the diff lives in one place instead of one near-identical class per kind.
 @internal
-final class MapObjectUpdates<T extends Object> {
-  const new _({
-    required this.toAdd,
-    required this.toChange,
-    required this.idsToRemove,
-  });
-
+final class const MapObjectUpdates<T extends Object>._({
+  required final Set<T> toAdd,
+  required final Set<T> toChange,
+  required final Set<String> idsToRemove,
+}) {
   factory between(
     Set<T> before,
     Set<T> after, {
@@ -35,10 +33,6 @@ final class MapObjectUpdates<T extends Object> {
       },
     );
   }
-
-  final Set<T> toAdd;
-  final Set<T> toChange;
-  final Set<String> idsToRemove;
 
   bool isEmpty() => toAdd.isEmpty && toChange.isEmpty && idsToRemove.isEmpty;
 }

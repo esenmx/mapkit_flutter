@@ -268,9 +268,11 @@ void main() {
 }
 
 /// A decoded snapshot: raw RGBA bytes plus dimensions.
-final class _Rgba {
-  const new(this.bytes, this.width, this.height);
-
+final class const _Rgba(
+  final Uint8List bytes,
+  final int width,
+  final int height,
+) {
   static Future<_Rgba> decode(Uint8List png) async {
     final codec = await ui.instantiateImageCodec(png);
     final frame = await codec.getNextFrame();
@@ -284,8 +286,4 @@ final class _Rgba {
     codec.dispose();
     return rgba;
   }
-
-  final Uint8List bytes;
-  final int width;
-  final int height;
 }

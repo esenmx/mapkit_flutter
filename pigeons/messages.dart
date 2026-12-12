@@ -33,9 +33,10 @@
 // native doesn't have. Reads that need a layout return null before the first
 // layout.
 
-// Trap: pigeon silently drops the parameters of a header primary constructor
-// (`class PlatformX(...)`) and generates a field-less class. Declare fields in
-// the class body.
+// TODO(P3): convert to primary constructors once pigeon reads them
+// (flutter/flutter#198529). Trap until then: pigeon silently drops the
+// parameters of a header primary constructor (`class PlatformX(...)`) and
+// generates a field-less class. Declare fields in the class body.
 
 import 'package:pigeon/pigeon.dart';
 

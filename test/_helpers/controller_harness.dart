@@ -9,7 +9,11 @@ import 'recording_sink.dart';
 
 /// Bundles a [FakeHostApi], [RecordingSink], and [MKMapViewController] for
 /// outbound/inbound channel tests.
-final class ControllerHarness {
+final class ControllerHarness._({
+  required final RecordingSink sink,
+  required final FakeHostApi host,
+  required final MKMapViewControllerImpl controller,
+}) {
   factory({int viewId = 1, RecordingSink? sink}) {
     final effectiveSink = sink ?? .new();
     final host = FakeHostApi();
@@ -25,12 +29,6 @@ final class ControllerHarness {
     addTearDown(harness.dispose);
     return harness;
   }
-
-  new _({required this.sink, required this.host, required this.controller});
-
-  final RecordingSink sink;
-  final FakeHostApi host;
-  final MKMapViewControllerImpl controller;
 
   Future<void> dispose() => controller.dispose();
 

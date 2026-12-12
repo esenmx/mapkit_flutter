@@ -4,8 +4,8 @@ import 'package:mapkit_flutter/src/messages.g.dart';
 
 /// Records every host call and returns canned responses, standing in for the
 /// generated Pigeon channel. Set [errorToThrow] to make the next call fail.
-final class FakeHostApi extends MapKitHostApi {
-  new() : super();
+final class FakeHostApi() extends MapKitHostApi {
+  this : super();
 
   final List<(String, Object?)> calls = [];
 

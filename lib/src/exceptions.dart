@@ -39,9 +39,9 @@ sealed class const MapKitException(
 
 /// Thrown when a method is called on a controller whose map view has already
 /// been disposed.
-final class MapKitDisposedException extends MapKitException {
+final class const MapKitDisposedException() extends MapKitException {
   /// Creates an exception for a disposed controller.
-  const new() : super('The MKMapViewController has been disposed.');
+  this : super('The MKMapViewController has been disposed.');
 }
 
 /// Thrown when an `MKMapView` is built on a non-Apple platform (anything other

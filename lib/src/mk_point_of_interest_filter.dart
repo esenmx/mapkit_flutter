@@ -7,9 +7,7 @@ import 'package:mapkit_flutter/src/mk_enums.dart';
 /// [MKPointOfInterestFilter.including], or [MKPointOfInterestFilter.excluding].
 /// See: https://developer.apple.com/documentation/mapkit/mkpointofinterestfilter
 @immutable
-sealed class MKPointOfInterestFilter {
-  const new();
-
+sealed class const MKPointOfInterestFilter() {
   /// Shows only the listed [categories].
   factory including(List<MKPointOfInterestCategory> categories) =
       IncludingPointsOfInterest;
@@ -29,9 +27,10 @@ sealed class MKPointOfInterestFilter {
 
 /// Shows every point-of-interest category
 /// ([MKPointOfInterestFilter.includingAll]).
-final class IncludingAllPointsOfInterest extends MKPointOfInterestFilter {
+final class const IncludingAllPointsOfInterest()
+    extends MKPointOfInterestFilter {
   /// Creates a filter that includes every point-of-interest category.
-  const new();
+  this;
 
   @override
   bool operator ==(Object other) => other is IncludingAllPointsOfInterest;
@@ -44,9 +43,10 @@ final class IncludingAllPointsOfInterest extends MKPointOfInterestFilter {
 }
 
 /// Hides all points of interest ([MKPointOfInterestFilter.excludingAll]).
-final class ExcludingAllPointsOfInterest extends MKPointOfInterestFilter {
+final class const ExcludingAllPointsOfInterest()
+    extends MKPointOfInterestFilter {
   /// Creates a filter that excludes every point-of-interest category.
-  const new();
+  this;
 
   @override
   bool operator ==(Object other) => other is ExcludingAllPointsOfInterest;
@@ -59,13 +59,18 @@ final class ExcludingAllPointsOfInterest extends MKPointOfInterestFilter {
 }
 
 /// Shows only the listed [categories].
-final class IncludingPointsOfInterest extends MKPointOfInterestFilter {
+// TODO(P3): drop once the lint skips non-const field initializers.
+// ignore: prefer_const_constructors_in_immutables
+final class IncludingPointsOfInterest(
+  List<MKPointOfInterestCategory> categories,
+) extends MKPointOfInterestFilter {
   /// Creates a filter that includes only [categories].
-  new(List<MKPointOfInterestCategory> categories)
-    : categories = .unmodifiableOf(categories);
+  this;
 
   /// Categories included by this filter.
-  final List<MKPointOfInterestCategory> categories;
+  final List<MKPointOfInterestCategory> categories = .unmodifiableOf(
+    categories,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -80,13 +85,18 @@ final class IncludingPointsOfInterest extends MKPointOfInterestFilter {
 }
 
 /// Shows every category except the listed [categories].
-final class ExcludingPointsOfInterest extends MKPointOfInterestFilter {
+// TODO(P3): drop once the lint skips non-const field initializers.
+// ignore: prefer_const_constructors_in_immutables
+final class ExcludingPointsOfInterest(
+  List<MKPointOfInterestCategory> categories,
+) extends MKPointOfInterestFilter {
   /// Creates a filter that excludes [categories].
-  new(List<MKPointOfInterestCategory> categories)
-    : categories = .unmodifiableOf(categories);
+  this;
 
   /// Categories excluded by this filter.
-  final List<MKPointOfInterestCategory> categories;
+  final List<MKPointOfInterestCategory> categories = .unmodifiableOf(
+    categories,
+  );
 
   @override
   bool operator ==(Object other) =>

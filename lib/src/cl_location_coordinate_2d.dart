@@ -14,15 +14,18 @@ typedef Coordinate = CLLocationCoordinate2D;
 /// (180° east normalizes to `-180`); in-range values are stored verbatim.
 /// See: https://developer.apple.com/documentation/corelocation/cllocationcoordinate2d
 @immutable
-final class CLLocationCoordinate2D {
+// TODO(P3): drop once the lint skips non-const field initializers.
+// ignore: prefer_const_constructors_in_immutables
+final class CLLocationCoordinate2D({
+  required double latitude,
+  required double longitude,
+}) {
   /// Creates a coordinate, wrapping [longitude] into `[-180, 180)`.
   ///
   /// Throws [ArgumentError] when [latitude] is outside `[-90, 90]` or either
   /// value is not finite — swapped arguments fail here instead of landing on
   /// a pole.
-  new({required double latitude, required double longitude})
-    : latitude = _checkLatitude(latitude),
-      longitude = _wrapLongitude(longitude);
+  this;
 
   static double _checkLatitude(double latitude) {
     checkInRange(latitude, -90, 90, 'latitude');
@@ -37,10 +40,10 @@ final class CLLocationCoordinate2D {
   }
 
   /// Latitude in degrees in `[-90, 90]`.
-  final double latitude;
+  final double latitude = _checkLatitude(latitude);
 
   /// Longitude in degrees in `[-180, 180)`.
-  final double longitude;
+  final double longitude = _wrapLongitude(longitude);
 
   @override
   bool operator ==(Object other) =>

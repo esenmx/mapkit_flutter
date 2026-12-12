@@ -296,11 +296,16 @@ jobs:
         with: { channel: stable, cache: true }
       - run: flutter config --enable-swift-package-manager
       - run: flutter config --enable-macos-desktop
-      - working-directory: example
-        run: |
-          set -e
-          flutter build ios --config-only --simulator
-          flutter build macos --debug
+      # Each platform's `flutter build` regenerates the other's
+      # FlutterGeneratedPluginSwiftPackage at Flutter's default minimum OS
+      # (iOS 15 / macOS 12), below the plugin's 17 / 14: test each platform
+      # right after its own build.
+      - run: flutter build macos --debug
+        working-directory: example
+      - name: macOS 27 native tests
+        run: xcodebuild test -workspace example/macos/Runner.xcworkspace -scheme Runner -destination 'platform=macOS' -quiet SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -resultBundlePath "$RUNNER_TEMP/macos27-native.xcresult"
+      - run: flutter build ios --config-only --simulator
+        working-directory: example
       # "iPhone 17" exists under both the iOS 27.0 and 27.2 runtimes: pin the
       # one Xcode 27.2 ships, by UDID.
       - name: Boot the iOS 27.2 simulator
@@ -316,8 +321,6 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
       - name: iOS 27 native tests
         run: xcodebuild test -workspace example/ios/Runner.xcworkspace -scheme Runner -destination "platform=iOS Simulator,id=$IOS_SIMULATOR" -parallel-testing-enabled NO -quiet SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -resultBundlePath "$RUNNER_TEMP/ios27-native.xcresult"
-      - name: macOS 27 native tests
-        run: xcodebuild test -workspace example/macos/Runner.xcworkspace -scheme Runner -destination 'platform=macOS' -quiet SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -resultBundlePath "$RUNNER_TEMP/macos27-native.xcresult"
       # -quiet hides assertion messages; the result bundles keep them.
       - name: Upload Xcode 27 native test results
         if: failure()

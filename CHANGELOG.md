@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- `doc/setup.md` names Xcode 26.3 as the minimum, the oldest Xcode CI builds
+  with (was 16, untested). CI also builds and runs the native tests with
+  Xcode 27 on iOS 27 and macOS 27.
+
 ## 0.7.0 - 2026-12-12
 
 ### Breaking

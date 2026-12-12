@@ -45,8 +45,10 @@ invocation, on macOS or on a simulator:
 
 ```sh
 flutter test integration_test/<file>.dart -d macos
-flutter test integration_test/<file>.dart -d "iPhone 16"
+flutter test integration_test/<file>.dart -d <simulator>
 ```
+
+`flutter devices` lists the booted simulators and their names.
 
 Native tests (XCTest against the plugin's Swift code):
 

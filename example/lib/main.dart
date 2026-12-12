@@ -92,7 +92,7 @@ class _HomePageState extends State<HomePage> {
       id: const .new('campus-to-sf'),
       coordinates: [_applePark, _sanFrancisco],
       lineWidth: 4,
-      gradientColors: [Colors.blue, Colors.purple],
+      gradientColors: const [Colors.blue, Colors.purple],
     ),
   };
 

@@ -62,7 +62,7 @@ final class ExcludingAllPointsOfInterest extends MKPointOfInterestFilter {
 final class IncludingPointsOfInterest extends MKPointOfInterestFilter {
   /// Creates a filter that includes only [categories].
   new(List<MKPointOfInterestCategory> categories)
-    : categories = .unmodifiable(categories);
+    : categories = .unmodifiableOf(categories);
 
   /// Categories included by this filter.
   final List<MKPointOfInterestCategory> categories;
@@ -83,7 +83,7 @@ final class IncludingPointsOfInterest extends MKPointOfInterestFilter {
 final class ExcludingPointsOfInterest extends MKPointOfInterestFilter {
   /// Creates a filter that excludes [categories].
   new(List<MKPointOfInterestCategory> categories)
-    : categories = .unmodifiable(categories);
+    : categories = .unmodifiableOf(categories);
 
   /// Categories excluded by this filter.
   final List<MKPointOfInterestCategory> categories;

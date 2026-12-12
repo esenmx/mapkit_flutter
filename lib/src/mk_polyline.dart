@@ -43,11 +43,11 @@ final class MKPolyline {
     this.consumeTapEvents = false,
     this.level = .aboveRoads,
     this.onTap,
-  }) : coordinates = .unmodifiable(coordinates),
+  }) : coordinates = .unmodifiableOf(coordinates),
        lineDashPattern = lineDashPattern == null
            ? null
-           : .unmodifiable(lineDashPattern),
-       gradientColors = .unmodifiable(gradientColors),
+           : .unmodifiableOf(lineDashPattern),
+       gradientColors = .unmodifiableOf(gradientColors),
        isGeodesic = false {
     _validate();
   }
@@ -69,11 +69,11 @@ final class MKPolyline {
     this.consumeTapEvents = false,
     this.level = .aboveRoads,
     this.onTap,
-  }) : coordinates = .unmodifiable(coordinates),
+  }) : coordinates = .unmodifiableOf(coordinates),
        lineDashPattern = lineDashPattern == null
            ? null
-           : .unmodifiable(lineDashPattern),
-       gradientColors = .unmodifiable(gradientColors),
+           : .unmodifiableOf(lineDashPattern),
+       gradientColors = .unmodifiableOf(gradientColors),
        isGeodesic = true {
     _validate();
   }

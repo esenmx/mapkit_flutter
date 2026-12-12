@@ -64,11 +64,11 @@ final class MKPolygon({
   }
 
   /// Outer ring vertices of the polygon.
-  final List<CLLocationCoordinate2D> coordinates = .unmodifiable(coordinates);
+  final List<CLLocationCoordinate2D> coordinates = .unmodifiableOf(coordinates);
 
   /// Rings cut out of the filled shape (`MKPolygon.interiorPolygons`).
-  final List<List<CLLocationCoordinate2D>> interiorPolygons = .unmodifiable(
-    interiorPolygons.map(List<CLLocationCoordinate2D>.unmodifiable),
+  final List<List<CLLocationCoordinate2D>> interiorPolygons = .unmodifiableOf(
+    interiorPolygons.map(List<CLLocationCoordinate2D>.unmodifiableOf),
   );
 
   /// Returns a copy with the given fields replaced.

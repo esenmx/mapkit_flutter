@@ -1144,8 +1144,8 @@ final class CountingMapView: FlutterMapView {
     override func setUserTrackingMode(_ mode: MKUserTrackingMode, animated: Bool) { trackingModeSets += 1 }
 }
 
-/// The iOS 27 / macOS 27 categories are matched by raw value: CI compiles with
-/// an SDK that predates their symbols.
+/// The iOS 27 / macOS 27 categories are matched by raw value: the Xcode 26.3
+/// CI jobs compile with an SDK that predates their symbols.
 private let iOS27Categories: [(PlatformPointOfInterestCategory, String)] = [
     (.airportTerminal, "MKPOICategoryAirportTerminal"),
     (.automotiveDealership, "MKPOICategoryAutomotiveDealership"),

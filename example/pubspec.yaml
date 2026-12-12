@@ -25,6 +25,9 @@ dev_dependencies:
   integration_test:
     sdk: flutter
   path: ^1.9.1
+  # Floor for `pub downgrade`: ffigen's hook reaches platform 3.0.0 (whose
+  # Platform.packageRoot was removed in Dart 3).
+  platform: ^3.1.0
   pub_semver: ^2.2.1
   swift2objc: 0.3.1
   swiftgen: 0.2.0

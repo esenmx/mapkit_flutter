@@ -33,10 +33,9 @@
 // native doesn't have. Reads that need a layout return null before the first
 // layout.
 
-// Pigeon parses this file with its own bundled analyzer, which does not
-// support Dart 3.13 primary-constructor syntax. Keep the class name on
-// constructors here or `dart run pigeon` fails to parse the input.
-// ignore_for_file: unnecessary_type_name_in_constructor
+// Trap: pigeon silently drops the parameters of a header primary constructor
+// (`class PlatformX(...)`) and generates a field-less class. Declare fields in
+// the class body.
 
 import 'package:pigeon/pigeon.dart';
 
@@ -254,24 +253,21 @@ enum PlatformMapFeatureType { pointOfInterest, territory, physicalFeature }
 // ----------------------------- Data classes -----------------------------
 
 class PlatformCoordinate {
-  PlatformCoordinate({required this.latitude, required this.longitude});
+  new({required this.latitude, required this.longitude});
 
   final double latitude;
   final double longitude;
 }
 
 class PlatformCoordinateSpan {
-  PlatformCoordinateSpan({
-    required this.latitudeDelta,
-    required this.longitudeDelta,
-  });
+  new({required this.latitudeDelta, required this.longitudeDelta});
 
   final double latitudeDelta;
   final double longitudeDelta;
 }
 
 class PlatformCoordinateRegion {
-  PlatformCoordinateRegion({required this.center, required this.span});
+  new({required this.center, required this.span});
 
   final PlatformCoordinate center;
   final PlatformCoordinateSpan span;
@@ -279,7 +275,7 @@ class PlatformCoordinateRegion {
 
 /// Mirrors `MKMapCamera`: [distance] is `centerCoordinateDistance` in meters.
 class PlatformMapCamera {
-  PlatformMapCamera({
+  new({
     required this.centerCoordinate,
     required this.distance,
     required this.heading,
@@ -293,7 +289,7 @@ class PlatformMapCamera {
 }
 
 class PlatformPoint {
-  PlatformPoint({required this.x, required this.y});
+  new({required this.x, required this.y});
 
   final double x;
   final double y;
@@ -301,7 +297,7 @@ class PlatformPoint {
 
 /// Edge insets in logical points (`UIEdgeInsets`).
 class PlatformEdgeInsets {
-  PlatformEdgeInsets({
+  new({
     required this.top,
     required this.left,
     required this.bottom,
@@ -317,7 +313,7 @@ class PlatformEdgeInsets {
 /// Discriminated union of the `MKAnnotationIcon` variants. Only the fields
 /// relevant to [type] are non-null.
 class PlatformAnnotationIcon {
-  PlatformAnnotationIcon({
+  new({
     required this.type,
     this.markerTintArgb,
     this.glyphText,
@@ -349,7 +345,7 @@ class PlatformAnnotationIcon {
 }
 
 class PlatformAnnotation {
-  PlatformAnnotation({
+  new({
     required this.id,
     required this.coordinate,
     required this.icon,
@@ -381,7 +377,7 @@ class PlatformAnnotation {
 }
 
 class PlatformPolyline {
-  PlatformPolyline({
+  new({
     required this.id,
     required this.coordinates,
     required this.strokeColorArgb,
@@ -418,7 +414,7 @@ class PlatformPolyline {
 }
 
 class PlatformPolygon {
-  PlatformPolygon({
+  new({
     required this.id,
     required this.coordinates,
     required this.interiorPolygons,
@@ -444,7 +440,7 @@ class PlatformPolygon {
 }
 
 class PlatformCircle {
-  PlatformCircle({
+  new({
     required this.id,
     required this.center,
     required this.radius,
@@ -470,7 +466,7 @@ class PlatformCircle {
 }
 
 class PlatformTileOverlay {
-  PlatformTileOverlay({
+  new({
     required this.id,
     required this.urlTemplate,
     required this.minimumZ,
@@ -492,7 +488,7 @@ class PlatformTileOverlay {
 }
 
 class PlatformPointOfInterestFilter {
-  PlatformPointOfInterestFilter({required this.mode, required this.categories});
+  new({required this.mode, required this.categories});
 
   final PlatformPOIMode mode;
 
@@ -503,17 +499,14 @@ class PlatformPointOfInterestFilter {
 
 /// Mirrors `MKMapView.CameraZoomRange` — distances in meters.
 class PlatformCameraZoomRange {
-  PlatformCameraZoomRange({
-    this.minCenterCoordinateDistance,
-    this.maxCenterCoordinateDistance,
-  });
+  new({this.minCenterCoordinateDistance, this.maxCenterCoordinateDistance});
 
   final double? minCenterCoordinateDistance;
   final double? maxCenterCoordinateDistance;
 }
 
 class PlatformMapConfiguration {
-  PlatformMapConfiguration({
+  new({
     required this.kind,
     required this.emphasisStyle,
     required this.elevationStyle,
@@ -559,7 +552,7 @@ class PlatformMapConfiguration {
 /// Mirrors `MKMapSnapshotter.Options` plus plugin-drawn annotation/overlay
 /// toggles.
 class PlatformSnapshotOptions {
-  PlatformSnapshotOptions({
+  new({
     required this.showsPointsOfInterest,
     required this.showsAnnotations,
     required this.showsOverlays,
@@ -571,7 +564,7 @@ class PlatformSnapshotOptions {
 }
 
 class PlatformMapViewCreationParams {
-  PlatformMapViewCreationParams({
+  new({
     required this.initialCamera,
     required this.configuration,
     required this.annotations,
@@ -592,7 +585,7 @@ class PlatformMapViewCreationParams {
 
 /// A selected map feature (`MKMapFeatureAnnotation`).
 class PlatformMapFeature {
-  PlatformMapFeature({
+  new({
     required this.featureType,
     required this.coordinate,
     this.title,

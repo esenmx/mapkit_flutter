@@ -208,7 +208,11 @@ jobs:
       - working-directory: example
         run: |
           set -e
-          flutter build ios --release --no-codesign
+          flutter build ipa --no-codesign
+          ../.github/scripts/check-ffi-exports.sh build/ios/archive/Runner.xcarchive
+          flutter build macos --release --config-only
+          xcodebuild archive -workspace macos/Runner.xcworkspace -scheme Runner -destination 'generic/platform=macOS' -archivePath "$RUNNER_TEMP/macos.xcarchive" -quiet
+          ../.github/scripts/check-ffi-exports.sh "$RUNNER_TEMP/macos.xcarchive"
           flutter build macos --debug
           xcodebuild test -workspace macos/Runner.xcworkspace -scheme Runner -destination 'platform=macOS' -quiet SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -resultBundlePath "$RUNNER_TEMP/macos-native.xcresult"
       # -quiet hides assertion messages; the result bundle keeps them.

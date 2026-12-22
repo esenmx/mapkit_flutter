@@ -8,8 +8,21 @@
   Flutter uses Swift Package Manager by default; an app that turned it off has
   to turn it back on ([Setup](doc/setup.md#requirements)).
 
+### Fixed
+
+- **Maps were dead in archived apps** (TestFlight, App Store, any Xcode
+  archive) on iOS and macOS since 0.6.0, while debug builds worked: the map
+  stayed blank and the log said "Couldn't resolve native function". Archiving
+  strips the names of the native functions Dart looks up. The plugin is now a
+  dynamic framework that keeps them. Update and archive again: no app setting is
+  needed.
+
 ### Changed
 
+- Apps now embed `mapkit-flutter.framework` (and a small `FlutterFramework` one
+  Xcode adds) instead of linking the plugin into their executable. Only an Xcode
+  test target that imports `mapkit_flutter` has to act: add
+  `-framework mapkit-flutter` to its Other Linker Flags.
 - `doc/setup.md` names Xcode 26.3 as the minimum, the oldest Xcode CI builds
   with (was 16, untested). CI also builds and runs the native tests with
   Xcode 27 on iOS 27 and macOS 27.

@@ -9,7 +9,9 @@ let package = Package(
   ],
   products: [
     // Hyphenated product name avoids collision with the target name.
-    .library(name: "mapkit-flutter", targets: ["mapkit_flutter"])
+    // Dynamic: Dart looks up the FFI functions by name at run time, and
+    // archiving an app strips those names from its own executable.
+    .library(name: "mapkit-flutter", type: .dynamic, targets: ["mapkit_flutter"])
   ],
   dependencies: [
     .package(name: "FlutterFramework", path: "../FlutterFramework")

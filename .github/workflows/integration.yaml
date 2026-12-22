@@ -50,7 +50,7 @@ jobs:
         working-directory: example
         run: |
           flutter build macos --debug
-          xcodebuild test -workspace macos/Runner.xcworkspace -scheme Runner -destination 'platform=macOS' -quiet SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -resultBundlePath "$RUNNER_TEMP/macos-native.xcresult"
+          xcodebuild test -workspace macos/Runner.xcworkspace -scheme Runner -destination 'platform=macOS' -parallel-testing-enabled NO -quiet SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -resultBundlePath "$RUNNER_TEMP/macos-native.xcresult"
       # Run all macOS integration tests in a single app launch, and exit cleanly
       # if the host hangs at teardown after "All tests passed!". They need the
       # screen to themselves, which a Mac in use doesn't give them.

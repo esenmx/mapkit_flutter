@@ -256,15 +256,8 @@ final class SnapshotDrawOrderTests: XCTestCase {
 
     /// RGBA bytes of the snapshot, top row first.
     private func snapshot(_ host: MapKitViewHost) throws -> (bytes: [UInt8], width: Int) {
-        let exp = expectation(description: "snapshot")
-        var png: Data?
-        host.takeSnapshot(options: PlatformSnapshotOptions(
-            showsPointsOfInterest: false, showsAnnotations: true, showsOverlays: true)) { result in
-            if case .success(let data) = result { png = Data(data) }
-            exp.fulfill()
-        }
-        wait(for: [exp], timeout: 20)
-        let image = try XCTUnwrap(UIImage(data: try XCTUnwrap(png))?.cgImage)
+        let png = Data(try snapshotResult(host, annotations: true).get())
+        let image = try XCTUnwrap(UIImage(data: png)?.cgImage)
         var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
         let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
         let drawn = bytes.withUnsafeMutableBytes { raw -> Bool in

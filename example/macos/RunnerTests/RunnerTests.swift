@@ -948,15 +948,8 @@ final class SnapshotCompositingTests: XCTestCase {
     }
 
     private func snapshot(_ host: MapKitViewHost, annotations: Bool, overlays: Bool) throws -> NSBitmapImageRep {
-        let exp = expectation(description: "snapshot")
-        var bytes: Data?
-        host.takeSnapshot(options: PlatformSnapshotOptions(
-            showsPointsOfInterest: false, showsAnnotations: annotations, showsOverlays: overlays)) { result in
-            if case .success(let data) = result { bytes = Data(data) }
-            exp.fulfill()
-        }
-        wait(for: [exp], timeout: 20)
-        return try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(bytes)))
+        let png = Data(try snapshotResult(host, annotations: annotations, overlays: overlays).get())
+        return try XCTUnwrap(NSBitmapImageRep(data: png))
     }
 
     /// The pixel at `point` (in snapshot points, origin top-left) of `rep`.

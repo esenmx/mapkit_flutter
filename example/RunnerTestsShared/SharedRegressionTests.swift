@@ -212,6 +212,31 @@ func titledAnnotation(
 /// simulator took 11 s for a cold flat view and 40 s for a cold pitched one.
 let snapshotWait: TimeInterval = 120
 
+extension XCTestCase {
+    /// Retries only when `MKMapSnapshotter` itself reports a MapKit server failure
+    /// for the base map: a machine that hasn't drawn a map yet got nothing else
+    /// for its first minute, 19 s or more per attempt. That is Apple's service,
+    /// not anything these tests claim. Every other outcome comes back as it was.
+    @MainActor
+    func snapshotResult(
+        _ host: MapKitViewHost, annotations: Bool = false, overlays: Bool = true
+    ) -> Result<[UInt8], Error> {
+        var result: Result<[UInt8], Error> = .failure(mapKitError(.snapshotFailed, "never finished"))
+        for _ in 0..<6 {
+            let done = expectation(description: "snapshot")
+            host.takeSnapshot(options: PlatformSnapshotOptions(
+                showsPointsOfInterest: false, showsAnnotations: annotations, showsOverlays: overlays)) {
+                result = $0
+                done.fulfill()
+            }
+            wait(for: [done], timeout: snapshotWait)
+            guard case .failure(let error) = result,
+                  (error as? MapKitHostError)?.message?.contains("MKErrorDomain") == true else { break }
+        }
+        return result
+    }
+}
+
 /// Serves one solid PNG for any tile path and records what was asked for.
 /// `hold()` keeps replies back until `release()`.
 final class PngTileServer: @unchecked Sendable {
@@ -622,27 +647,6 @@ final class SnapshotOverlayTests: XCTestCase {
             isHidden: false, consumeTapEvents: false, level: level)
     }
 
-    /// Retries only when `MKMapSnapshotter` itself reports a MapKit server failure
-    /// for the base map, as cold simulators on CI do: that is Apple's service, not
-    /// anything these tests claim. Every other outcome comes back as it was.
-    private func snapshotResult(
-        _ host: MapKitViewHost, overlays: Bool = true
-    ) -> Result<[UInt8], Error> {
-        var result: Result<[UInt8], Error> = .failure(mapKitError(.snapshotFailed, "never finished"))
-        for _ in 0..<3 {
-            let done = expectation(description: "snapshot")
-            host.takeSnapshot(options: PlatformSnapshotOptions(
-                showsPointsOfInterest: false, showsAnnotations: false, showsOverlays: overlays)) {
-                result = $0
-                done.fulfill()
-            }
-            wait(for: [done], timeout: snapshotWait)
-            guard case .failure(let error) = result,
-                  (error as? MapKitHostError)?.message?.contains("MKErrorDomain") == true else { break }
-        }
-        return result
-    }
-
     private func snapshot(_ host: MapKitViewHost, overlays: Bool = true) throws -> SnapshotPixels {
         try SnapshotPixels(png: Data(try snapshotResult(host, overlays: overlays).get()))
     }
@@ -979,6 +983,9 @@ final class SnapshotOverlayTests: XCTestCase {
         let host = oceanHost()
         try host.addTileOverlay(overlay: tiles(try TileFolder(test: self).template))
         let sample = point(host, 0.2, -0.2)
+        // The base map is there before the camera moves: a retry afterwards
+        // would show the moved view.
+        _ = try snapshot(host)
         let done = expectation(description: "snapshot")
         var result: Result<[UInt8], Error>?
         host.takeSnapshot(options: PlatformSnapshotOptions(

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.9.0 - 2026-12-22
+
+### Breaking
+
+- **Xcode 27 is required** (was 26.3): an older one refuses to load the package.
+  **For Xcode 26, use 0.8.0**: `mapkit_flutter: 0.8.0`. Apps still run on iOS 17
+  and macOS 14.
+
+### Changed
+
+- The Dart-Swift bindings are generated with Pigeon 31.
+- The agent skill is shorter, and names the flag each callback needs.
+
+### Fixed
+
+- Disposing a map ends its pending `takeSnapshot` or `openLookAround` at once
+  with an error. It used to stay pending until Apple's server answered.
+
 ## 0.8.0 - 2026-12-22
 
 ### Breaking

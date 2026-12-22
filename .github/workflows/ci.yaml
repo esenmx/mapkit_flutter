@@ -36,7 +36,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - name: CHANGELOG and podspec match the pubspec version
+      - name: CHANGELOG matches the pubspec version
         run: |
           version=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -1)
           status=0
@@ -48,19 +48,6 @@ jobs:
           released=$(grep -m1 -E '^## [0-9]' CHANGELOG.md | sed -E 's/^## ([^ ]+).*/\1/' || true)
           if [ "$released" != "$version" ]; then
             echo "::error file=CHANGELOG.md::newest versioned heading is '$released', pubspec.yaml is $version"
-            status=1
-          fi
-          podspecs=0
-          while IFS= read -r podspec; do
-            podspecs=$((podspecs+1))
-            podspec_version=$(sed -nE "s/.*s\.version[[:space:]]*=[[:space:]]*'([^']+)'.*/\1/p" "$podspec" | head -1)
-            if [ "$podspec_version" != "$version" ]; then
-              echo "::error file=$podspec::podspec version '$podspec_version', pubspec.yaml is $version"
-              status=1
-            fi
-          done < <(find . -name '*.podspec' -not -path './example/*' -not -path './build/*' -not -path './.dart_tool/*')
-          if grep -qE '^[[:space:]]+plugin:' pubspec.yaml && grep -qE '^[[:space:]]+(ios|macos):' pubspec.yaml && [ "$podspecs" -eq 0 ]; then
-            echo "::error::pubspec.yaml declares an iOS/macOS plugin but no podspec was found"
             status=1
           fi
           exit $status
@@ -333,20 +320,3 @@ jobs:
             ${{ runner.temp }}/ios27-native.xcresult
             ${{ runner.temp }}/macos27-native.xcresult
           if-no-files-found: ignore
-  cocoapods-probe:
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - run: sudo xcode-select -s /Applications/Xcode_26.3.app
-      - uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
-      - run: flutter config --no-enable-swift-package-manager
-      - name: Build a CocoaPods app against the podspec
-        run: |
-          set -e
-          flutter create --platforms=ios "$RUNNER_TEMP/cp_probe"
-          cd "$RUNNER_TEMP/cp_probe"
-          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 17.0;/' ios/Runner.xcodeproj/project.pbxproj
-          flutter pub add mapkit_flutter --path "$GITHUB_WORKSPACE"
-          flutter build ios --debug --simulator

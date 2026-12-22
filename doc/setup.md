@@ -31,13 +31,16 @@ package with `google_maps_flutter` behind a platform check.
 
 Raise the app's deployment targets to the plugin's floor:
 
-- **iOS 17.0** — `IPHONEOS_DEPLOYMENT_TARGET` on the Runner target (or Podfile
-  `platform :ios, '17.0'`).
-- **macOS 14.0** — `MACOSX_DEPLOYMENT_TARGET` on the Runner target (or Podfile
-  `platform :osx, '14.0'`).
+- **iOS 17.0** — `IPHONEOS_DEPLOYMENT_TARGET` on the Runner target.
+- **macOS 14.0** — `MACOSX_DEPLOYMENT_TARGET` on the Runner target.
 
-A Swift Package Manager app left on Flutter's default macOS 12.0 fails to build
-with "requires minimum platform version 14.0".
+An app left on Flutter's default macOS 12.0 fails to build with "requires
+minimum platform version 14.0".
+
+The plugin is a Swift package, with no CocoaPods podspec. Flutter uses Swift
+Package Manager by default; an app that turned it off has to turn it back on:
+remove `enable-swift-package-manager: false` from its `pubspec.yaml`, or run
+`flutter config --enable-swift-package-manager`.
 
 ## Showing the user's location
 

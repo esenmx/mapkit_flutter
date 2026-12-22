@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Breaking
+
+- **CocoaPods support is removed**: the plugin ships only as a Swift package.
+  Flutter uses Swift Package Manager by default; an app that turned it off has
+  to turn it back on ([Setup](doc/setup.md#requirements)).
+
 ### Changed
 
 - `doc/setup.md` names Xcode 26.3 as the minimum, the oldest Xcode CI builds

@@ -6,7 +6,7 @@ license: MIT
 
 # mapkit-flutter-scaffold
 
-One import: `package:mapkit_flutter/mapkit_flutter.dart`. Every public type uses Apple's exact MapKit symbol name (`MKMapView`, `MKMapCamera`, `MKCoordinateRegion`, `MKPointAnnotation`, `MKPolyline`/`MKPolygon`/`MKCircle`/`MKTileOverlay`, `MKPointOfInterestFilter`, `MKStandardMapConfiguration`, `CLLocationCoordinate2D`, `CGLineCap`…). Predict from Swift MapKit; only divergences matter. Floor: iOS 17 / macOS 14.
+One import: `package:mapkit_flutter/mapkit_flutter.dart`. Every public type uses Apple's exact MapKit symbol name (`MKMapView`, `MKMapCamera`, `MKCoordinateRegion`, `MKPointAnnotation`, `MKPolyline`/`MKPolygon`/`MKCircle`/`MKTileOverlay`, `MKPointOfInterestFilter`, `MKStandardMapConfiguration`, `CLLocationCoordinate2D`, `CGLineCap`…). Predict from Swift MapKit; only divergences matter. Floor: iOS 17 / macOS 14, Swift Package Manager only (no podspec).
 
 ## Core model & contracts
 

@@ -143,40 +143,38 @@ extension PlatformPointOfInterestCategory {
         case .volleyball:
             if #available(iOS 18.0, macOS 15.0, *) { return .volleyball }
             return nil
-        // iOS 27 / macOS 27: raw values, not SDK symbols, which SDKs before 27
-        // lack; an app built with an older Xcode still maps them on OS 27.
         case .airportTerminal:
-            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryAirportTerminal") }
+            if #available(iOS 27.0, macOS 27.0, *) { return .airportTerminal }
             return nil
         case .automotiveDealership:
-            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryAutomotiveDealership") }
+            if #available(iOS 27.0, macOS 27.0, *) { return .automotiveDealership }
             return nil
         case .commercialVehicleDealership:
-            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryCommercialVehicleDealership") }
+            if #available(iOS 27.0, macOS 27.0, *) { return .commercialVehicleDealership }
             return nil
         case .informationBooth:
-            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryInformationBooth") }
+            if #available(iOS 27.0, macOS 27.0, *) { return .informationBooth }
             return nil
         case .motorbikeDealership:
-            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryMotorbikeDealership") }
+            if #available(iOS 27.0, macOS 27.0, *) { return .motorbikeDealership }
             return nil
         case .picnicArea:
-            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryPicnicArea") }
+            if #available(iOS 27.0, macOS 27.0, *) { return .picnicArea }
             return nil
         case .rangerStation:
-            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryRangerStation") }
+            if #available(iOS 27.0, macOS 27.0, *) { return .rangerStation }
             return nil
         case .restArea:
-            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryRestArea") }
+            if #available(iOS 27.0, macOS 27.0, *) { return .restArea }
             return nil
         case .scenicView:
-            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryScenicView") }
+            if #available(iOS 27.0, macOS 27.0, *) { return .scenicView }
             return nil
         case .ticketOffice:
-            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryTicketOffice") }
+            if #available(iOS 27.0, macOS 27.0, *) { return .ticketOffice }
             return nil
         case .visitorCenter:
-            if #available(iOS 27.0, macOS 27.0, *) { return MKPointOfInterestCategory(rawValue: "MKPOICategoryVisitorCenter") }
+            if #available(iOS 27.0, macOS 27.0, *) { return .visitorCenter }
             return nil
         }
     }

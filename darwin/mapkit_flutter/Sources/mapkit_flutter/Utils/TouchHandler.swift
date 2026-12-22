@@ -37,7 +37,6 @@ class TouchHandler {
     /// (`.aboveLabels`, then `.aboveRoads`, each top-first); otherwise the map tap.
     static func handleMapTap(at coord: CLLocationCoordinate2D, flutterApi: FlutterEventSender?, in view: MKMapView) {
         // Both levels list bottom-to-top, so the reversed concatenation is labels then roads, each top-first.
-        // (A typed `a.reversed() + b.reversed()` is an ambiguous overload for Swift 6.2 / Xcode 26.)
         for overlay in (view.overlays(in: .aboveRoads) + view.overlays(in: .aboveLabels)).reversed() {
             if let polyline = overlay as? any StyledPolyline {
                 // At least the visible stroke: half the line width either side,

@@ -465,8 +465,7 @@ final class CalloutTests: XCTestCase {
     }
 }
 
-/// The iOS 27 categories are matched by raw value: the Xcode 26.3 CI jobs
-/// compile with an SDK that predates their symbols.
+/// MapKit's raw values, spelled out: a second source for the plugin's mapping.
 private let iOS27Categories: [(PlatformPointOfInterestCategory, String)] = [
     (.airportTerminal, "MKPOICategoryAirportTerminal"),
     (.automotiveDealership, "MKPOICategoryAutomotiveDealership"),
@@ -499,29 +498,6 @@ final class PointOfInterestCategoryTests: XCTestCase {
             }
         }
     }
-
-    #if compiler(>=6.4)
-    /// Guards the raw-value strings against the SDK 27 symbols they stand in for.
-    func testIOS27CategoriesMatchTheSDKSymbols() {
-        guard #available(iOS 27.0, *) else { return }
-        let expected: [(PlatformPointOfInterestCategory, MKPointOfInterestCategory)] = [
-            (.airportTerminal, .airportTerminal),
-            (.automotiveDealership, .automotiveDealership),
-            (.commercialVehicleDealership, .commercialVehicleDealership),
-            (.informationBooth, .informationBooth),
-            (.motorbikeDealership, .motorbikeDealership),
-            (.picnicArea, .picnicArea),
-            (.rangerStation, .rangerStation),
-            (.restArea, .restArea),
-            (.scenicView, .scenicView),
-            (.ticketOffice, .ticketOffice),
-            (.visitorCenter, .visitorCenter),
-        ]
-        for (wire, mk) in expected {
-            XCTAssertEqual(wire.mkCategory, mk, "\(wire)")
-        }
-    }
-    #endif
 
     func testUnavailableCategoryErrorNamesTheOSThatIntroducedIt() {
         for (wire, os) in [(PlatformPointOfInterestCategory.golf, "iOS 18 / macOS 15"), (.picnicArea, "iOS 27 / macOS 27")] {

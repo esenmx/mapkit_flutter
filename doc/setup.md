@@ -27,7 +27,7 @@ package with `google_maps_flutter` behind a platform check.
 | --- | --- |
 | iOS | 17.0 |
 | macOS | 14.0 |
-| Xcode | 26.3 |
+| Xcode | 27 |
 
 Raise the app's deployment targets to the plugin's floor:
 

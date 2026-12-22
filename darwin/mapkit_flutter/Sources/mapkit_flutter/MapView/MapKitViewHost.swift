@@ -206,7 +206,7 @@ public class MapKitViewHost: NSObject, @preconcurrency MapKitHostApi {
         Task { @MainActor [weak self] in
             let sceneResult: Result<MKLookAroundScene?, Error>
             do {
-                sceneResult = .success(try await Self.requestLookAroundScene(at: coord))
+                sceneResult = .success(try await MKLookAroundSceneRequest(coordinate: coord).scene)
             } catch {
                 sceneResult = .failure(error)
             }
@@ -275,16 +275,6 @@ public class MapKitViewHost: NSObject, @preconcurrency MapKitHostApi {
             report(.failure(mapKitError(
                 .lookAroundFailed, "UIKit rejected presenting Look Around from \(type(of: presenter)).")))
         }
-    }
-
-    /// Runs the scene request off the main actor and hands the result back
-    /// with `sending`: older SDKs don't mark `MKLookAroundScene` Sendable, so
-    /// awaiting `request.scene` directly from `@MainActor` fails to compile
-    /// there. Region isolation proves the fresh scene is safe to move.
-    private nonisolated static func requestLookAroundScene(
-        at coordinate: CLLocationCoordinate2D
-    ) async throws -> sending MKLookAroundScene? {
-        try await MKLookAroundSceneRequest(coordinate: coordinate).scene
     }
     #endif
 
@@ -418,8 +408,7 @@ extension MapKitViewHost {
     /// about four overlays at the steepest camera in a 2560-point window.
     nonisolated static let tileLimit = 1024
 
-    /// Everything a snapshot needs from the live map, as Sendable values: the
-    /// snapshotter runs off the main actor and must never see `mapView` objects.
+    /// Everything a snapshot needs from the live map, copied out as values.
     struct SnapshotInput: Sendable {
         var region: MKCoordinateRegion
         var size: CGSize
@@ -484,13 +473,11 @@ extension MapKitViewHost {
         guard input.size.width > 0, input.size.height > 0 else {
             throw mapKitError(.snapshotFailed, "Map view has zero size.")
         }
-        // Caller-side options exist only for `size`/`mapRect` in the
-        // compositing pass below; the snapshotter gets its own copy off-actor.
         let snapshotOptions = try Self.makeSnapshotOptions(input)
 
         let snapshot: MKMapSnapshotter.Snapshot
         do {
-            snapshot = try await Self.startSnapshot(input)
+            snapshot = try await MKMapSnapshotter(options: snapshotOptions).start()
         } catch {
             try self.checkNotDisposedDuringSnapshot()
             throw error
@@ -598,16 +585,6 @@ extension MapKitViewHost {
         return rep.representation(using: .png, properties: [:])
     }
     #endif
-
-    /// Runs the snapshotter off the main actor and hands the result back with
-    /// `sending`: older SDKs don't mark `MKMapSnapshotter.Snapshot` Sendable,
-    /// so awaiting `start()` directly from `@MainActor` fails to compile
-    /// there. Only the Sendable input crosses in; the options and snapshotter
-    /// live entirely in this disconnected region, so the fresh snapshot is
-    /// provably safe to move out.
-    private nonisolated static func startSnapshot(_ input: SnapshotInput) async throws -> sending MKMapSnapshotter.Snapshot {
-        try await MKMapSnapshotter(options: try makeSnapshotOptions(input)).start()
-    }
 
     /// Skips fully off-image annotations (their drawn frame does not
     /// intersect `bounds`) before the expensive hierarchy / image draw;

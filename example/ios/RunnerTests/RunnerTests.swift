@@ -379,23 +379,24 @@ final class CalloutTests: XCTestCase {
         throw CancellationError()
     }
 
+    /// An image pin: a marker has no size until MapKit has downloaded its
+    /// artwork, which takes minutes on a new simulator.
+    private var imageIcon: PlatformAnnotationIcon {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40), format: format).pngData { context in
+            UIColor.red.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 40, height: 40))
+        }
+        return PlatformAnnotationIcon(type: .image, imageBytes: [UInt8](png), imagePixelRatio: 1)
+    }
+
     private func tap(_ host: MapKitViewHost, _ view: MKAnnotationView, at point: CGPoint) async throws {
         let recognizer = FixedPointCalloutTap(at: point)
         recognizer.annotationId = "a"
         recognizer.annotationView = view
         host.onCalloutTapped(infoWindowTap: recognizer)
         try await Task.sleep(for: .milliseconds(200))
-    }
-
-    func testTappingTheSelectedPinIsNotACalloutTap() async throws {
-        let messenger = NoopMessenger()
-        let (host, view, callout) = try await mapWithSelectedCallout(messenger)
-
-        try await tap(host, view, at: CGPoint(x: view.bounds.midX, y: view.bounds.midY))
-        XCTAssertEqual(messenger.sent("onCalloutTap"), 0, "a tap on the pin fired onCalloutTap")
-
-        try await tap(host, view, at: CGPoint(x: callout.frame.midX, y: callout.frame.midY))
-        XCTAssertEqual(messenger.sent("onCalloutTap"), 1, "a tap on the callout must still fire")
     }
 
     func testATitleOnlyMarkerShowsATappableCallout() async throws {
@@ -406,16 +407,9 @@ final class CalloutTests: XCTestCase {
         XCTAssertEqual(messenger.sent("onCalloutTap"), 1)
     }
 
-    func testTappingASelectedImagePinIsNotACalloutTap() async throws {
+    func testTappingTheSelectedPinIsNotACalloutTap() async throws {
         let messenger = NoopMessenger()
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        let png = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40), format: format).pngData { context in
-            UIColor.red.setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 40, height: 40))
-        }
-        let (host, view, callout) = try await mapWithSelectedCallout(messenger, icon: PlatformAnnotationIcon(
-            type: .image, imageBytes: [UInt8](png), imagePixelRatio: 1))
+        let (host, view, callout) = try await mapWithSelectedCallout(messenger, icon: imageIcon)
 
         try await tap(host, view, at: CGPoint(x: view.bounds.midX, y: view.bounds.midY))
         XCTAssertEqual(messenger.sent("onCalloutTap"), 0)
@@ -427,11 +421,13 @@ final class CalloutTests: XCTestCase {
     /// The pin/callout split above rests on this: an OS release that moves the
     /// callout over the pin must fail here, not silently swallow callout taps.
     func testMapKitKeepsTheCalloutOutsideTheAnnotationViewsBounds() async throws {
-        let (_, view, callout) = try await mapWithSelectedCallout(NoopMessenger())
+        for icon in [imageIcon, PlatformAnnotationIcon(type: .marker)] {
+            let (_, view, callout) = try await mapWithSelectedCallout(NoopMessenger(), icon: icon)
 
-        XCTAssertFalse(
-            view.bounds.insetBy(dx: 1, dy: 1).intersects(callout.frame),
-            "callout \(callout.frame) overlaps the pin \(view.bounds)")
+            XCTAssertFalse(
+                view.bounds.insetBy(dx: 1, dy: 1).intersects(callout.frame),
+                "callout \(callout.frame) overlaps the \(icon.type) pin \(view.bounds)")
+        }
     }
 
     func testRecognizerDoesNotKeepItsViewAlive() throws {

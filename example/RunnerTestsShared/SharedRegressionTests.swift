@@ -396,14 +396,13 @@ final class HostLifetimeTests: XCTestCase {
     #if os(iOS)
     func testDisposeDuringLookAroundFailsIt() throws {
         let host = MapKitViewHost(registrar: HandlerRetainingMessenger(), id: 0)
-        let done = expectation(description: "look around")
         var result: Result<Bool, Error>?
         host.openLookAround(coordinate: PlatformCoordinate(latitude: 37.3346, longitude: -122.0090)) {
             result = $0
-            done.fulfill()
         }
+
+        // Without waiting for Apple's server, which can take a minute.
         try host.dispose()
-        wait(for: [done], timeout: 30)
 
         guard case .failure(let error as MapKitHostError) = result else {
             return XCTFail("expected look-around-failed, got \(String(describing: result))")
@@ -1423,70 +1422,22 @@ final class SnapshotOverlayTests: XCTestCase {
         XCTAssertFalse(pixel.r > 230 && pixel.g < 30 && pixel.b > 230, "\(what) is covered by a tile: \(pixel)")
     }
 
-    private func disposeDuringTheSnapshot(of host: MapKitViewHost) -> Result<[UInt8], Error> {
-        let done = expectation(description: "snapshot")
-        var result: Result<[UInt8], Error> = .failure(mapKitError(.snapshotFailed, "never finished"))
+    /// The empty view stands in for Apple's server: it answers, with an error
+    /// of its own, only after `dispose`.
+    func testDisposeDuringASnapshotFailsItOnce() async throws {
+        let host = MapKitViewHost(registrar: HandlerRetainingMessenger(), id: 0)
+        var errors: [MapKitHostError?] = []
         host.takeSnapshot(options: PlatformSnapshotOptions(
             showsPointsOfInterest: false, showsAnnotations: true, showsOverlays: true)) {
-            result = $0
-            done.fulfill()
+            if case .failure(let error) = $0 { errors.append(error as? MapKitHostError) } else { errors.append(nil) }
         }
-        // Main-actor tasks run in order, so this lands while the first one
-        // waits on the snapshotter.
-        Task { @MainActor in try? host.dispose() }
-        wait(for: [done], timeout: snapshotWait)
-        return result
-    }
-
-    private func assertDisposalFailed(_ result: Result<[UInt8], Error>, file: StaticString = #filePath, line: UInt = #line) {
-        switch result {
-        case .success:
-            XCTFail("a disposed map's snapshot came back as a success", file: file, line: line)
-        case .failure(let error):
-            XCTAssertEqual((error as? MapKitHostError)?.code, "snapshot-failed", file: file, line: line)
-            XCTAssertTrue((error as? MapKitHostError)?.message?.contains("disposed") == true, "\(error)", file: file, line: line)
-        }
-    }
-
-    func testDisposeDuringATileSnapshotFailsIt() throws {
-        let host = oceanHost()
-        try host.addTileOverlay(overlay: tiles(try TileFolder(test: self).template))
-
-        assertDisposalFailed(disposeDuringTheSnapshot(of: host))
-    }
-
-    func testDisposeDuringASnapshotOfOverlaysAndAnnotationsFailsIt() throws {
-        let host = oceanHost()
-        try host.updateCircles(toAdd: [greenCircle()], toChange: [], idsToRemove: [])
-        try host.updateAnnotations(toAdd: [titledAnnotation("a", title: "A")], toChange: [], idsToRemove: [])
-
-        assertDisposalFailed(disposeDuringTheSnapshot(of: host))
-    }
-
-    func testDisposeWhileTilesLoadFailsTheSnapshot() throws {
-        let server = try PngTileServer(png: try TileFolder(test: self).png(TileFolder.northWest))
-        defer { server.stop() }
-        server.hold()
-        let host = oceanHost()
-        try host.addTileOverlay(overlay: tiles(server.template))
-        let done = expectation(description: "snapshot")
-        var result: Result<[UInt8], Error> = .failure(mapKitError(.snapshotFailed, "never finished"))
-        host.takeSnapshot(options: PlatformSnapshotOptions(
-            showsPointsOfInterest: false, showsAnnotations: false, showsOverlays: true)) {
-            result = $0
-            done.fulfill()
-        }
-        let deadline = Date().addingTimeInterval(20)
-        while server.requestedZooms.isEmpty, Date() < deadline {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-        }
-        XCTAssertFalse(server.requestedZooms.isEmpty, "tiles never started loading")
 
         try host.dispose()
-        server.release()
-        wait(for: [done], timeout: 20)
+        // Main-actor tasks run in order: the snapshot's own answer is in by then.
+        await Task { @MainActor in }.value
 
-        assertDisposalFailed(result)
+        XCTAssertEqual(errors.map { $0?.code }, ["snapshot-failed"])
+        XCTAssertTrue(errors.first??.message?.contains("disposed") == true, "\(errors)")
     }
 
     func testABatchLetsGoOfItsBytesOnceItsOutcomeIsKnown() async throws {

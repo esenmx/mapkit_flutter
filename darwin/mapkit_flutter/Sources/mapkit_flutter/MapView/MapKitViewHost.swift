@@ -33,6 +33,10 @@ public class MapKitViewHost: NSObject, @preconcurrency MapKitHostApi {
     var polygonsById: [String: any FlutterOverlay] = [:]
     var circlesById: [String: any FlutterOverlay] = [:]
     private(set) var isDisposed = false
+    /// Fails each call that still waits on Apple's servers. They can take a
+    /// minute, and MapKit never answers a cancelled request, so `dispose`
+    /// answers for them; what arrives later is dropped.
+    private var failPendingCalls: [UUID: () -> Void] = [:]
 
     public convenience init(withFrame frame: CGRect, withRegistrar registrar: FlutterPluginRegistrar, withId id: Int64) {
         self.init(registrar: registrar, id: id)
@@ -182,7 +186,21 @@ public class MapKitViewHost: NSObject, @preconcurrency MapKitHostApi {
         return self.isAnnotationSelected(with: annotationId)
     }
 
+    private func pending<T>(
+        _ completion: @escaping (Result<T, Error>) -> Void, orOnDispose error: MapKitHostError
+    ) -> (Result<T, Error>) -> Void {
+        let id = UUID()
+        let report = ReportOnce(completion)
+        failPendingCalls[id] = { report(.failure(error)) }
+        return { [weak self] result in
+            self?.failPendingCalls[id] = nil
+            report(result)
+        }
+    }
+
     func takeSnapshot(options: PlatformSnapshotOptions, completion: @escaping (Result<[UInt8], Error>) -> Void) {
+        let completion = pending(
+            completion, orOnDispose: mapKitError(.snapshotFailed, "The map view was disposed during the snapshot."))
         Task { @MainActor in
             do {
                 guard let data = try await self.takeSnapshot(options: options) else {
@@ -203,6 +221,8 @@ public class MapKitViewHost: NSObject, @preconcurrency MapKitHostApi {
     func openLookAround(coordinate: PlatformCoordinate, completion: @escaping (Result<Bool, Error>) -> Void) {
         #if os(iOS)
         let coord = coordinate.clCoordinate
+        let completion = pending(
+            completion, orOnDispose: mapKitError(.lookAroundFailed, "The map view was disposed during Look Around."))
         Task { @MainActor [weak self] in
             let sceneResult: Result<MKLookAroundScene?, Error>
             do {
@@ -304,6 +324,9 @@ public class MapKitViewHost: NSObject, @preconcurrency MapKitHostApi {
         tileOverlays.removeAll()
         currentlySelectedAnnotation = nil
         suppressSelectionCallbacksForAnnotationId = nil
+        let failCalls = failPendingCalls.values
+        failPendingCalls = [:]
+        failCalls.forEach { $0() }
     }
 
     private func applyOverlayUpdate(
@@ -459,14 +482,6 @@ extension MapKitViewHost {
         return options
     }
 
-    /// `dispose` skips Dart's queue, so it can land while a snapshot awaits. It
-    /// empties the map, and compositing that would return a wrong image as success.
-    private func checkNotDisposedDuringSnapshot() throws {
-        if self.isDisposed {
-            throw mapKitError(.snapshotFailed, "The map view was disposed during the snapshot.")
-        }
-    }
-
     private func takeSnapshot(options: PlatformSnapshotOptions) async throws -> [UInt8]? {
         let input = snapshotInput(options)
         let viewport = tileViewport()
@@ -475,24 +490,10 @@ extension MapKitViewHost {
         }
         let snapshotOptions = try Self.makeSnapshotOptions(input)
 
-        let snapshot: MKMapSnapshotter.Snapshot
-        do {
-            snapshot = try await MKMapSnapshotter(options: snapshotOptions).start()
-        } catch {
-            try self.checkNotDisposedDuringSnapshot()
-            throw error
-        }
-        try self.checkNotDisposedDuringSnapshot()
-        let tiles: SnapshotTiles
-        do {
-            tiles = options.showsOverlays
-                ? try await self.loadTiles(for: snapshot, in: viewport)
-                : SnapshotTiles(viewport: viewport)
-        } catch {
-            try self.checkNotDisposedDuringSnapshot()
-            throw error
-        }
-        try self.checkNotDisposedDuringSnapshot()
+        let snapshot = try await MKMapSnapshotter(options: snapshotOptions).start()
+        let tiles = options.showsOverlays
+            ? try await self.loadTiles(for: snapshot, in: viewport)
+            : SnapshotTiles(viewport: viewport)
 
         #if os(iOS)
         var drawingFailure: Error?
@@ -790,19 +791,17 @@ extension MapKitViewHost: @preconcurrency FlutterPlatformView {
 }
 #endif
 
-#if os(iOS)
 @MainActor
-private final class ReportOnce {
-    private var completion: ((Result<Bool, Error>) -> Void)?
+private final class ReportOnce<T> {
+    private var completion: ((Result<T, Error>) -> Void)?
 
-    init(_ completion: @escaping (Result<Bool, Error>) -> Void) {
+    init(_ completion: @escaping (Result<T, Error>) -> Void) {
         self.completion = completion
     }
 
-    func callAsFunction(_ result: Result<Bool, Error>) {
+    func callAsFunction(_ result: Result<T, Error>) {
         let completion = self.completion
         self.completion = nil
         completion?(result)
     }
 }
-#endif

@@ -69,6 +69,35 @@ void main() {
     check(stillAnswering, because: 'native hosts leaked').isEmpty;
   });
 
+  testWidgets('disposing a map fails the snapshot it was taking', (
+    tester,
+  ) async {
+    final created = Completer<MKMapViewController>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MKMapView(
+          initialCamera: .new(
+            centerCoordinate: .new(latitude: 37.33, longitude: -122),
+            distance: 2000,
+          ),
+          onMapCreated: created.complete,
+        ),
+      ),
+    );
+    final map = await created.future.timeout(const .new(seconds: 30));
+
+    final failure = map.takeSnapshot().then<Object?>(
+      (_) => null,
+      onError: (Object error) => error,
+    );
+    await tester.pumpWidget(const SizedBox());
+
+    check(await failure.timeout(const .new(seconds: 5)))
+        .isA<MapKitPlatformException>()
+        .has('code', (e) => e.code)
+        .equals('snapshot-failed');
+  });
+
   // Flutter skips onPlatformViewCreated for a view unmounted while its creation
   // is in flight, so Dart never sends `dispose`: only the engine dropping the
   // platform view can release the host. Holding the `create` reply back makes

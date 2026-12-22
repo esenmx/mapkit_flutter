@@ -138,8 +138,8 @@ abstract interface class MKMapViewController {
   /// Returns `true` once the scene is presented and `false` when no Look
   /// Around scene exists for the coordinate. Throws a
   /// [MapKitPlatformException] with code `look-around-failed` when the scene
-  /// request fails (e.g. offline) or there is no view controller to present
-  /// from, and code `unsupported-platform` on macOS.
+  /// request fails (e.g. offline), the map is disposed first or there is no
+  /// view controller to present from, and code `unsupported-platform` on macOS.
   Future<bool> openLookAround(CLLocationCoordinate2D coordinate);
 
   /// Add a custom raster tile overlay backed by a URL template. [takeSnapshot]

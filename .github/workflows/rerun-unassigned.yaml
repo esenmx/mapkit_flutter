@@ -1,0 +1,40 @@
+name: Rerun unassigned jobs
+
+# When no hosted macOS runner is free, GitHub cancels the job without running a
+# step of it. Rerun those, at most three times; a job that ran and failed, or was
+# cancelled for another reason, is never rerun.
+on:
+  workflow_run:
+    workflows: [CI, Integration]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Rerun while every unfinished job lacked a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          for attempt in 1 2 3; do
+            jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | .id')
+            [ -n "$jobs" ] || { echo "nothing left to rerun"; exit 0; }
+            for job in $jobs; do
+              gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' \
+                | grep -q 'not acquired by Runner' \
+                || { echo "job $job had a runner or was cancelled: not rerunning"; exit 0; }
+            done
+            echo "rerun $attempt: no runner picked up $jobs"
+            gh run rerun "$RUN" --failed
+            sleep 60
+            gh run watch "$RUN" --interval 60 > /dev/null
+          done

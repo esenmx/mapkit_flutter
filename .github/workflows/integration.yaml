@@ -1,46 +1,65 @@
 name: Integration
 
+# Everything that needs a Mac, in one job: macOS runners are scarce. A push starts
+# it only when it changes pubspec.yaml, as every release does, or this file.
 on:
   push:
     branches: [main]
-    # tags: ['v*']  # paused with tag-triggered publishing; uncomment to re-enable
+    paths: [pubspec.yaml, .github/workflows/integration.yaml]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '33 6 * * 1'
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  integration:
-    runs-on: macos-15
-    timeout-minutes: 45
+  apple:
+    name: apple (archives, native and integration tests on iOS + macOS)
+    runs-on: xcode-27
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
-      - run: sudo xcode-select -s /Applications/Xcode_26.3.app
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - run: flutter config --enable-swift-package-manager
-      - run: flutter pub get
-        working-directory: example
-      - name: Boot iOS simulator
+      - run: sudo xcode-select -s /Applications/Xcode_27.2.app
+      # The macOS 27 tests pass vacuously on an older macOS: fail instead.
+      - name: Host is macOS 27+
         run: |
-          xcrun simctl bootstatus 'iPhone 16' -b
-          # Warm simctl spawn + logd before flutter test races `log stream` against `simctl launch`.
-          xcrun simctl spawn 'iPhone 16' log show --last 1s >/dev/null 2>&1 || true
-      # Run all integration tests in one app launch via a temporary _all_test.dart
-      # bundle (same pattern as ci.yaml's macOS integration step) under a
-      # phase-aware process-group supervisor so a simulator handshake hang
-      # fails in 120s instead of burning 15m per file.
-      - name: Run integration tests
+          os=$(sw_vers -productVersion)
+          [ "${os%%.*}" -ge 27 ] || { echo "::error::host is macOS $os"; exit 1; }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Archives keep the native functions Dart looks up
         working-directory: example
+        run: |
+          flutter build ipa --no-codesign
+          ../.github/scripts/check-ffi-exports.sh build/ios/archive/Runner.xcarchive
+          flutter build macos --release --config-only
+          xcodebuild archive -workspace macos/Runner.xcworkspace -scheme Runner -destination 'generic/platform=macOS' -archivePath "$RUNNER_TEMP/macos.xcarchive" -quiet
+          ../.github/scripts/check-ffi-exports.sh "$RUNNER_TEMP/macos.xcarchive"
+      # Each platform's `flutter build` regenerates the other's
+      # FlutterGeneratedPluginSwiftPackage at Flutter's default minimum OS
+      # (iOS 15 / macOS 12), below the plugin's 17 / 14: test each platform
+      # right after its own build.
+      - name: macOS native tests
+        working-directory: example
+        run: |
+          flutter build macos --debug
+          xcodebuild test -workspace macos/Runner.xcworkspace -scheme Runner -destination 'platform=macOS' -quiet SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -resultBundlePath "$RUNNER_TEMP/macos-native.xcresult"
+      # Run all macOS integration tests in a single app launch, and exit cleanly
+      # if the host hangs at teardown after "All tests passed!". They need the
+      # screen to themselves, which a Mac in use doesn't give them.
+      - name: macOS integration tests
+        if: runner.environment == 'github-hosted'
+        working-directory: example
+        timeout-minutes: 15
         run: |
           set -o pipefail
-          BUILD_BOUND=720
-          HANDSHAKE_BOUND=120
-          IDLE_BOUND=240
-          TEARDOWN_BOUND=20
-
           bundle=integration_test/_all_test.dart
           trap 'rm -f "$bundle"' EXIT
           {
@@ -62,203 +81,42 @@ jobs:
             done
             echo "}"
           } > "$bundle"
-
-          bounded() {
-            local secs="$1"; shift
-            perl -e '
-              use POSIX qw(WNOHANG);
-              use Time::HiRes qw(sleep time);
-              my $t = shift;
-              my $pid = fork // die "fork: $!";
-              if (!$pid) {
-                setpgrp(0, 0);
-                exec @ARGV or die "exec failed: $!";
-              }
-              my $deadline = time() + $t;
-              while (1) {
-                my $r = waitpid($pid, WNOHANG);
-                if ($r == $pid) {
-                  exit(($? & 127) ? 128 + ($? & 127) : ($? >> 8));
-                }
-                if (time() >= $deadline) {
-                  kill "TERM", -$pid;
-                  my $kill_at = time() + 15;
-                  while (time() < $kill_at) {
-                    last if waitpid($pid, WNOHANG) == $pid;
-                    sleep 0.2;
-                  }
-                  kill "KILL", -$pid;
-                  waitpid($pid, 0);
-                  exit 142;
-                }
-                sleep 0.25;
-              }
-            ' "$secs" "$@"
-          }
-
-          run_supervised() {
-            perl -e '
-              use IO::Select;
-              use POSIX qw(WNOHANG);
-              use Time::HiRes qw(sleep time);
-              $| = 1;
-              $SIG{PIPE} = "IGNORE";
-              my ($build_b, $handshake_b, $idle_b, $teardown_b, @cmd) = @ARGV;
-              pipe(my $rd, my $wr) or die "pipe: $!";
-              my $pid = fork // die "fork: $!";
-              if (!$pid) {
-                setpgrp(0, 0);
-                close $rd;
-                open STDOUT, ">&", $wr or die "dup stdout: $!";
-                open STDERR, ">&", $wr or die "dup stderr: $!";
-                close $wr;
-                exec @cmd or die "exec failed: $!";
-              }
-              close $wr;
-              my $sel = IO::Select->new($rd);
-              my $phase = "BUILD";
-              my $bound = $build_b;
-              my $deadline = time() + $bound;
-              my $buf = "";
-              my ($exited, $status, $drain_deadline) = (0, 0, 0);
-              while (1) {
-                my $now = time();
-                if (!$exited && waitpid($pid, WNOHANG) == $pid) {
-                  $exited = 1;
-                  $status = $?;
-                  $drain_deadline = $now + 1.0;
-                }
-                if ($exited && $now >= $drain_deadline) {
-                  kill "TERM", -$pid;
-                  close $rd;
-                  last;
-                }
-                if (!$exited && $now >= $deadline) {
-                  print STDERR "\n[watchdog] timed out after ${bound}s in phase $phase\n";
-                  kill "TERM", -$pid;
-                  my $kill_at = time() + 15;
-                  while (time() < $kill_at) {
-                    last if waitpid($pid, WNOHANG) == $pid;
-                    sleep 0.2;
-                  }
-                  kill "KILL", -$pid;
-                  waitpid($pid, 0);
-                  close $rd;
-                  exit 142;
-                }
-                my $wait = ($exited ? $drain_deadline : $deadline) - $now;
-                $wait = 0.05 if $wait < 0.05;
-                $wait = 1.0 if $wait > 1.0;
-                if ($sel->can_read($wait)) {
-                  my $chunk = "";
-                  my $n = sysread($rd, $chunk, 8192);
-                  if (defined($n) && $n > 0) {
-                    print STDOUT $chunk;
-                    $buf .= $chunk;
-                    while ($buf =~ s/^([^\r\n]*)[\r\n]+//) {
-                      my $line = $1;
-                      if ($phase eq "BUILD" && $line =~ /Xcode build done\./) {
-                        $phase = "HANDSHAKE";
-                        $bound = $handshake_b;
-                        $deadline = time() + $bound;
-                      } elsif ($line =~ /All tests passed!/) {
-                        $phase = "TEARDOWN";
-                        $bound = $teardown_b;
-                        $deadline = time() + $bound;
-                      } elsif (($line =~ /\d+:\d+\s+\+\d+/ && $line !~ /loading /)
-                               || $line =~ /snapshot-oracle:|leak-oracle/) {
-                        $phase = "RUNNING";
-                        $bound = $idle_b;
-                        $deadline = time() + $bound;
-                      }
-                    }
-                  } else {
-                    close $rd;
-                    last;
-                  }
-                }
-              }
-              if (!$exited) {
-                waitpid($pid, 0);
-                $status = $?;
-              }
-              exit(($status & 127) ? 128 + ($status & 127) : ($status >> 8));
-            ' "$BUILD_BOUND" "$HANDSHAKE_BOUND" "$IDLE_BOUND" "$TEARDOWN_BOUND" "$@"
-          }
-
-          recycle_sim() {
-            xcrun simctl shutdown 'iPhone 16' || true
-            sleep 5
-            bounded 120 xcrun simctl bootstatus 'iPhone 16' -b \
-              || echo "::warning::simulator failed to reboot after recycle"
-            xcrun simctl spawn 'iPhone 16' log show --last 1s >/dev/null 2>&1 || true
-          }
-
-          real_failures=0
-          for attempt in 1 2 3 4; do
-            out="$(mktemp)"
-            rc=0
-            run_supervised flutter test -r expanded "$bundle" -d 'iPhone 16' 2>&1 | tee "$out" || rc=$?
-            if [ "$rc" -eq 0 ]; then
-              rm -f "$out"
-              exit 0
-            fi
-            # Salvage before timeout/failure classification: `-r expanded` prints
-            # `All tests passed!` before host teardown, which can still hang or fail.
-            if grep -qE '\+[1-9][0-9]*([[:space:]]+~[0-9]+)?: All tests passed!' "$out" \
-                && ! grep -qE 'Some tests failed|\[E\]' "$out"; then
-              echo "::warning::integration bundle passed on-device (rc=$rc); ignoring host teardown failure"
-              rm -f "$out"
-              exit 0
-            fi
-            if grep -q 'Some tests failed' "$out"; then
-              real_failures=$((real_failures + 1))
-              if [ "$real_failures" -ge 2 ]; then
-                echo "::error::integration bundle failed assertions twice"
-                rm -f "$out"
-                exit 1
-              fi
-              echo "::warning::integration bundle failed assertions on attempt $attempt; recycling and retrying once"
-            elif [ "$rc" -eq 142 ] || grep -q 'Error waiting for a debug connection' "$out"; then
-              echo "::warning::integration bundle stalled or lost simulator debug connection on attempt $attempt (rc=$rc); recycling"
-            else
-              echo "::warning::integration bundle exited rc=$rc on attempt $attempt; recycling"
-            fi
-            rm -f "$out"
-            [ "$attempt" -eq 4 ] && {
-              echo "::error::integration bundle failed after 4 attempts"
-              exit 1
-            }
-            recycle_sim
+          for attempt in 1 2; do
+            out=$(mktemp); rc=0
+            (
+              perl -e 'alarm shift; exec @ARGV' 300 flutter test -r expanded "$bundle" -d macos 2>&1 | while IFS= read -r line; do
+                printf '%s\n' "$line"
+                case "$line" in
+                  *"All tests passed!"*)
+                    ( sleep 2; pkill -f "$GITHUB_WORKSPACE/.*mapkit_flutter_example" 2>/dev/null || true ) &
+                    ;;
+                esac
+              done
+            ) | tee "$out" || rc=$?
+            [ "$rc" -eq 0 ] && break
+            grep -q 'All tests passed' "$out" && { echo "::warning::integration bundle passed; teardown rc=$rc"; break; }
+            pkill -f "$GITHUB_WORKSPACE/.*mapkit_flutter_example" || true
+            [ "$attempt" -eq 2 ] && { echo "::error::integration bundle failed twice"; exit 1; }
           done
-
-  native-ios:
-    runs-on: macos-15
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - run: sudo xcode-select -s /Applications/Xcode_26.3.app
-      - uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
-      - run: flutter config --enable-swift-package-manager
-      - run: flutter build ios --config-only --simulator
-        working-directory: example
-      - name: Boot iOS simulator
-        run: xcrun simctl bootstatus 'iPhone 16' -b
-      - run: xcodebuild test -workspace example/ios/Runner.xcworkspace -scheme Runner -destination 'platform=iOS Simulator,name=iPhone 16' -parallel-testing-enabled NO -quiet -resultBundlePath "$RUNNER_TEMP/native-ios.xcresult"
-      # -quiet hides assertion messages; the result bundle keeps them.
-      - name: Print failure summary from xcresult
-        if: failure()
+      - name: iOS native and integration tests
+        run: .github/scripts/ios-tests.sh 27
+      - name: Pigeon outputs match the schema
+        # Exclude mapkit_flutter.h: swiftc -emit-objc-header boilerplate varies
+        # across Xcode/Swift compiler versions, while the generated Dart, Swift,
+        # ObjC (.m), and ffigen config files are deterministic.
         run: |
-          if [ -d "$RUNNER_TEMP/native-ios.xcresult" ]; then
-            xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/native-ios.xcresult" || true
-            xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/native-ios.xcresult" \
-              | jq '.. | objects | select(.result? == "Failed" or .failureMessage? != null) | {name, result, message, failureMessage}' || true
-          fi
-      - name: Upload iOS native test results
+          flutter pub get
+          dart run pigeon --input pigeons/messages.dart
+          rm -f darwin/mapkit_flutter/Sources/mapkit_flutter_objc_gen/*.o
+          git ls-files -z -- '*.dart' | xargs -0 dart format
+          git diff --exit-code -- lib/src/ darwin/mapkit_flutter/Sources/mapkit_flutter/messages.g.swift darwin/mapkit_flutter/Sources/mapkit_flutter_objc_gen/messages.g.m example/tool/pigeon/
+      # -quiet hides assertion messages; the result bundles keep them.
+      - name: Upload native test results
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: native-ios-xcresult
-          path: ${{ runner.temp }}/native-ios.xcresult
+          name: native-xcresult
+          path: |
+            ${{ runner.temp }}/ios-native.xcresult
+            ${{ runner.temp }}/macos-native.xcresult
           if-no-files-found: ignore

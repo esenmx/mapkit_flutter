@@ -560,6 +560,12 @@ final class _MKMapViewFlutterApi(final MKMapViewEventSink _sink)
           context: ErrorDescription('while delivering $event'),
         ),
       );
+    } finally {
+      // Nothing runs a native callback's microtasks when it returns: a
+      // controller call made in it would wait for the engine's next task
+      // (flutter/flutter#195963). In the root zone, FakeAsync doesn't count
+      // the timer as pending.
+      Zone.root.createTimer(.zero, () {});
     }
   }
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A controller call made in a map callback (`onSelect`, `onCameraIdle`, ...) now
+  runs at once. On a still map it waited for the app's next frame or other
+  event, often for seconds, so a tap on a pin that moves the camera looked dead.
+  The same goes for the callback's own code after an `await`.
+
 ## 0.9.0 - 2026-12-23
 
 ### Breaking

@@ -28,6 +28,20 @@ extension PlatformCoordinateRegion {
         )
     }
 
+    /// The rows and columns the region covers. MapKit's flat world ends at
+    /// 85.05113°, and a rect may cross the antimeridian.
+    var mapRect: MKMapRect {
+        let limit = 85.05113
+        func y(_ latitude: Double) -> Double {
+            MKMapPoint(CLLocationCoordinate2D(latitude: max(-limit, min(limit, latitude)), longitude: 0)).y
+        }
+        let top = y(center.latitude + span.latitudeDelta / 2)
+        let bottom = y(center.latitude - span.latitudeDelta / 2)
+        let width = MKMapSize.world.width * span.longitudeDelta / 360
+        let middle = MKMapPoint(CLLocationCoordinate2D(latitude: 0, longitude: center.longitude)).x
+        return MKMapRect(x: middle - width / 2, y: top, width: width, height: bottom - top)
+    }
+
     static func from(_ region: MKCoordinateRegion) -> PlatformCoordinateRegion {
         PlatformCoordinateRegion(
             center: .from(region.center),
@@ -37,6 +51,14 @@ extension PlatformCoordinateRegion {
             )
         )
     }
+}
+
+extension PlatformEdgeInsets {
+    var insets: PlatformInsets {
+        PlatformInsets(top: top, left: left, bottom: bottom, right: right)
+    }
+
+    var isZero: Bool { top == 0 && left == 0 && bottom == 0 && right == 0 }
 }
 
 extension PlatformMapCamera {
@@ -75,6 +97,19 @@ extension PlatformLineJoin {
         case .miter: return .miter
         case .round: return .round
         case .bevel: return .bevel
+        }
+    }
+}
+
+extension PlatformAnnotationViewCollisionMode {
+    /// `nil` for `automatic`: MapKit's own mode for that kind of view.
+    var mkMode: MKAnnotationView.CollisionMode? {
+        switch self {
+        case .automatic: return nil
+        case .rectangle: return .rectangle
+        case .circle: return .circle
+        // Spelled out: a bare `.none` is `Optional.none` here.
+        case .none: return MKAnnotationView.CollisionMode.none
         }
     }
 }

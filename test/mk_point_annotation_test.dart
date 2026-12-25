@@ -20,6 +20,9 @@ void main() {
         isDraggable: true,
         zPriority: 750,
         clusteringIdentifier: 'offices',
+        accessibilityLabel: 'Headquarters',
+        displayPriority: 250,
+        collisionMode: .circle,
       ).toPlatform();
 
       check(platform.id).equals('a');
@@ -33,6 +36,25 @@ void main() {
       check(platform.isHidden).isFalse;
       check(platform.zPriority).equals(750);
       check(platform.clusteringIdentifier).equals('offices');
+      check(platform.spokenLabel).equals('Headquarters');
+      check(platform.displayPriority).equals(250);
+      check(platform.collisionMode).equals(.circle);
+      check(platform.isEnabled).isTrue;
+    });
+
+    test('consumeTapEvents reaches the wire', () {
+      final pin = annotation('a').copyWith(consumeTapEvents: true);
+      check(pin.toPlatform().consumeTapEvents).isTrue;
+    });
+
+    test('isEnabled reaches the wire', () {
+      check(
+        MKPointAnnotation(
+          id: const .new('a'),
+          coordinate: applePark,
+          isEnabled: false,
+        ).toPlatform().isEnabled,
+      ).isFalse;
     });
 
     test('callout tap capture is the explicit flag', () {
@@ -54,6 +76,11 @@ void main() {
       check(platform.zPriority).equals(500);
       check(platform.isDraggable).isFalse;
       check(platform.clusteringIdentifier).isNull;
+      check(platform.spokenLabel).isNull;
+      check(platform.displayPriority).isNull;
+      check(platform.collisionMode).equals(.automatic);
+      check(platform.consumeTapEvents).isFalse;
+      check(platform.isEnabled).isTrue;
     });
 
     test('rejects out of bounds alpha values', () {
@@ -115,7 +142,111 @@ void main() {
     );
   });
 
+  group('displayPriority', () {
+    MKPointAnnotation at(double displayPriority) => .new(
+      id: const .new('a'),
+      coordinate: applePark,
+      displayPriority: displayPriority,
+    );
+
+    for (final bad in <double>[-1, 1001, .nan, .infinity]) {
+      test('rejects $bad', () {
+        check(() => at(bad))
+            .throws<ArgumentError>()
+            .has('name', (e) => e.name)
+            .equals('displayPriority');
+      });
+    }
+
+    for (final edge in <double>[0, 1000]) {
+      test('accepts $edge', () => check(() => at(edge)).returnsNormally());
+    }
+  });
+
+  test('consumeTapEvents with isDraggable throws', () {
+    final pin = annotation('a').copyWith(consumeTapEvents: true);
+    check(() => pin.copyWith(isDraggable: true)).throws<ArgumentError>()
+      ..has('name', (e) => e.name).equals('isDraggable')
+      ..has('message', (e) => '${e.message}').contains('selected');
+  });
+
+  group('isEnabled: false', () {
+    for (final (name, MKPointAnnotation Function() build) in [
+      (
+        'consumeTapEvents',
+        () => .new(
+          id: const .new('a'),
+          coordinate: applePark,
+          isEnabled: false,
+          consumeTapEvents: true,
+        ),
+      ),
+      (
+        'isDraggable',
+        () => .new(
+          id: const .new('a'),
+          coordinate: applePark,
+          isEnabled: false,
+          isDraggable: true,
+        ),
+      ),
+      (
+        'calloutConsumesTapEvents',
+        () => .new(
+          id: const .new('a'),
+          coordinate: applePark,
+          isEnabled: false,
+          calloutConsumesTapEvents: true,
+        ),
+      ),
+    ]) {
+      test('with $name throws', () {
+        check(build).throws<ArgumentError>()
+          ..has('name', (e) => e.name).equals(name)
+          ..has(
+            'message',
+            (e) => e.message.toString(),
+          ).contains('requires isEnabled: true');
+      });
+    }
+
+    test('keeps onSelect and onDeselect, for selectAnnotation', () {
+      check(
+        () => MKPointAnnotation(
+          id: const .new('a'),
+          coordinate: applePark,
+          isEnabled: false,
+          onSelect: () {},
+          onDeselect: () {},
+        ),
+      ).returnsNormally();
+    });
+  });
+
   group('equality', () {
+    test('an onTap swap does not affect equality', () {
+      MKPointAnnotation tappable() => .new(
+        id: const .new('a'),
+        coordinate: applePark,
+        consumeTapEvents: true,
+        onTap: () {},
+      );
+      check(tappable()).equals(tappable());
+      check(tappable().hashCode).equals(tappable().hashCode);
+    });
+
+    for (final (name, change) in <(String, MKPointAnnotation)>[
+      ('consumeTapEvents', annotation('a').copyWith(consumeTapEvents: true)),
+      ('isEnabled', annotation('a').copyWith(isEnabled: false)),
+      ('accessibilityLabel', annotation('a').copyWith(accessibilityLabel: 'l')),
+      ('displayPriority', annotation('a').copyWith(displayPriority: 1)),
+      ('collisionMode', annotation('a').copyWith(collisionMode: .none)),
+    ]) {
+      test('$name is state', () {
+        check(change == annotation('a')).isFalse;
+      });
+    }
+
     test('select and drag closure identity does not affect equality', () {
       MKPointAnnotation withCallbacks() => .new(
         id: const .new('a'),
@@ -169,6 +300,10 @@ void main() {
     });
 
     for (final (name, MKPointAnnotation Function() build) in [
+      (
+        'onTap',
+        () => .new(id: const .new('a'), coordinate: applePark, onTap: () {}),
+      ),
       (
         'onDragStart',
         () => .new(

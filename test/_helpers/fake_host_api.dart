@@ -62,8 +62,9 @@ final class FakeHostApi() extends MapKitHostApi {
   @override
   Future<void> setRegion(
     PlatformCoordinateRegion region,
+    PlatformEdgeInsets edgePadding,
     bool animated,
-  ) async => _record('setRegion', (region, animated));
+  ) async => _record('setRegion', (region, edgePadding, animated));
 
   @override
   Future<void> setCenter(PlatformCoordinate coordinate, bool animated) async =>

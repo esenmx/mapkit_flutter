@@ -10,6 +10,7 @@ import UIKit
 typealias PlatformColor = UIColor
 typealias PlatformImage = UIImage
 typealias PlatformView = UIView
+typealias PlatformInsets = UIEdgeInsets
 typealias PlatformGestureRecognizer = UIGestureRecognizer
 typealias PlatformGestureRecognizerDelegate = UIGestureRecognizerDelegate
 #elseif os(macOS)
@@ -18,11 +19,21 @@ import AppKit
 typealias PlatformColor = NSColor
 typealias PlatformImage = NSImage
 typealias PlatformView = NSView
+typealias PlatformInsets = NSEdgeInsets
 typealias PlatformGestureRecognizer = NSGestureRecognizer
 typealias PlatformGestureRecognizerDelegate = NSGestureRecognizerDelegate
 #endif
 
 extension PlatformView {
+    /// `layer.zPosition`; an `NSView` may have no layer.
+    var platformZPosition: CGFloat {
+        #if os(iOS)
+        return layer.zPosition
+        #elseif os(macOS)
+        return layer?.zPosition ?? 0
+        #endif
+    }
+
     /// View opacity, bridging `UIView.alpha` and `NSView.alphaValue`.
     var platformAlpha: CGFloat {
         get {

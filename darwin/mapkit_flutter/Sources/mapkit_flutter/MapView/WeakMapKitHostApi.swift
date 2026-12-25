@@ -32,8 +32,8 @@ final class WeakMapKitHostApi: @preconcurrency MapKitHostApi {
         try live().setCamera(camera: camera, animated: animated)
     }
 
-    func setRegion(region: PlatformCoordinateRegion, animated: Bool) throws {
-        try live().setRegion(region: region, animated: animated)
+    func setRegion(region: PlatformCoordinateRegion, edgePadding: PlatformEdgeInsets, animated: Bool) throws {
+        try live().setRegion(region: region, edgePadding: edgePadding, animated: animated)
     }
 
     func setCenter(coordinate: PlatformCoordinate, animated: Bool) throws {

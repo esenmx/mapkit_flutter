@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:mapkit_flutter/src/_internal/edge_insets_wire.dart';
 import 'package:mapkit_flutter/src/_internal/validate.dart';
 import 'package:mapkit_flutter/src/cl_location_coordinate_2d.dart';
 import 'package:mapkit_flutter/src/exceptions.dart';
@@ -111,8 +112,10 @@ final class const MKMapView({
   /// Margins from the map's edges in logical points (`UIView.layoutMargins`).
   ///
   /// MapKit keeps its controls, legal attribution and camera center inside
-  /// these margins — useful when a sheet or floating chrome covers part of
-  /// the map. Combined with safe area insets unless
+  /// these margins, and `MKMapViewController.setRegion` fits a region into the
+  /// area they leave — useful when a sheet or floating chrome covers part of
+  /// the map. For a single move, `setRegion` takes an `edgePadding` on top.
+  /// Combined with safe area insets unless
   /// [insetsLayoutMarginsFromSafeArea] is `false`. When `null` (the default),
   /// UIKit's default margins are used.
   ///
@@ -138,6 +141,9 @@ final class const MKMapView({
   final Set<Factory<OneSequenceGestureRecognizer>> gestureRecognizers =
       const {},
 
+  /// Whether taps on a cluster go to [onClusterTap] instead of selecting it.
+  final bool clusterConsumesTapEvents = false,
+
   /// Called once with the [MKMapViewController] when the native map view is
   /// ready.
   final void Function(MKMapViewController controller)? onMapCreated,
@@ -153,6 +159,10 @@ final class const MKMapView({
 
   /// Called when the camera finishes moving
   /// (`MKMapViewDelegate.mapView(_:regionDidChangeAnimated:)`).
+  ///
+  /// The Futures of `MKMapViewController`'s camera moves don't wait for the end
+  /// of a move; this reports it. MapKit gives no reason for a move, so the
+  /// user's and the app's look alike.
   final VoidCallback? onCameraIdle,
 
   /// Called when the user taps the map at `coordinate` (when not consumed by
@@ -161,6 +171,13 @@ final class const MKMapView({
 
   /// Called when the user long-presses the map at `coordinate`.
   final void Function(CLLocationCoordinate2D coordinate)? onLongPress,
+
+  /// Called with the ids of a cluster's annotations, in no particular order,
+  /// for every tap on it, as the finger lifts; requires
+  /// [clusterConsumesTapEvents].
+  ///
+  /// A double tap is two taps, and doesn't zoom the map.
+  final ValueChanged<Set<MKAnnotationId>>? onClusterTap,
 
   /// Map content failed to load, e.g. no network
   /// (`MKMapViewDelegate.mapViewDidFailLoadingMap(_:withError:)`).
@@ -236,17 +253,11 @@ final class _MKMapViewState extends State<MKMapView>
     _checkUniqueIds('polylines', w.polylines, (p) => p.id.value);
     _checkUniqueIds('polygons', w.polygons, (p) => p.id.value);
     _checkUniqueIds('circles', w.circles, (c) => c.id.value);
-    _checkLayoutMargins(w.layoutMargins);
+    if (w.layoutMargins case final margins?) {
+      checkInsets(margins, 'layoutMargins');
+    }
     if (!kIsWeb && defaultTargetPlatform == .macOS) _checkMacOSSupport(w);
     _checkCallbacksCanFire(w);
-  }
-
-  static void _checkLayoutMargins(EdgeInsets? margins) {
-    if (margins == null) return;
-    checkNonNegative(margins.top, 'layoutMargins.top');
-    checkNonNegative(margins.left, 'layoutMargins.left');
-    checkNonNegative(margins.bottom, 'layoutMargins.bottom');
-    checkNonNegative(margins.right, 'layoutMargins.right');
   }
 
   static void _checkCallbacksCanFire(MKMapView w) {
@@ -255,6 +266,13 @@ final class _MKMapViewState extends State<MKMapView>
         w.onMapFeatureSelected,
         'onMapFeatureSelected',
         'requires a non-empty selectableMapFeatures',
+      );
+    }
+    if (w.onClusterTap != null && !w.clusterConsumesTapEvents) {
+      throw ArgumentError.value(
+        w.onClusterTap,
+        'onClusterTap',
+        'requires clusterConsumesTapEvents: true',
       );
     }
   }
@@ -376,6 +394,7 @@ final class _MKMapViewState extends State<MKMapView>
       isScrollEnabled: widget.isScrollEnabled,
       isZoomEnabled: widget.isZoomEnabled,
       isPitchEnabled: widget.isPitchEnabled,
+      clusterConsumesTapEvents: widget.clusterConsumesTapEvents,
       selectableMapFeatures: widget.selectableMapFeatures.toList(),
       pointOfInterestFilter: pointOfInterestFilter,
       cameraZoomRange: widget.cameraZoomRange.toPlatform(),
@@ -393,6 +412,7 @@ final class _MKMapViewState extends State<MKMapView>
       widget.isScrollEnabled != old.isScrollEnabled ||
       widget.isRotateEnabled != old.isRotateEnabled ||
       widget.isPitchEnabled != old.isPitchEnabled ||
+      widget.clusterConsumesTapEvents != old.clusterConsumesTapEvents ||
       widget.showsUserLocation != old.showsUserLocation ||
       widget.showsUserTrackingButton != old.showsUserTrackingButton ||
       widget.showsCompass != old.showsCompass ||
@@ -459,6 +479,15 @@ final class _MKMapViewState extends State<MKMapView>
       _annotations[id]?.onDeselect?.call();
 
   @override
+  void onAnnotationTap(MKAnnotationId id) => _annotations[id]?.onTap?.call();
+
+  @override
+  void onClusterTap(Set<MKAnnotationId> ids) {
+    final known = ids.where(_annotations.containsKey).toSet();
+    if (known.isNotEmpty) widget.onClusterTap?.call(known);
+  }
+
+  @override
   void onMapFeatureSelected(MKMapFeature feature) =>
       widget.onMapFeatureSelected?.call(feature);
 
@@ -502,11 +531,6 @@ final class _MKMapViewState extends State<MKMapView>
   @override
   void onDidFailToLocateUser(String error) =>
       widget.onDidFailToLocateUser?.call(error);
-}
-
-extension on EdgeInsets {
-  PlatformEdgeInsets toPlatform() =>
-      .new(top: top, left: left, bottom: bottom, right: right);
 }
 
 extension on MKMapConfiguration {

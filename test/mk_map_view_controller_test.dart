@@ -1,4 +1,5 @@
 import 'package:checks/checks.dart';
+import 'package:flutter/painting.dart' show EdgeInsets;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mapkit_flutter/mapkit_flutter.dart';
@@ -32,10 +33,51 @@ void main() {
     test('setRegion forwards center and span', () async {
       final harness = buildHarness();
       await harness.controller.setRegion(sampleRegion, animated: false);
-      final (region, _) = harness.expectSetRegion();
+      final (region, _, _) = harness.expectSetRegion();
       check(region.center.latitude).equals(applePark.latitude);
       check(region.span.latitudeDelta).equals(0.05);
     });
+
+    test('setRegion forwards every edge of edgePadding', () async {
+      final harness = buildHarness();
+      await harness.controller.setRegion(
+        sampleRegion,
+        edgePadding: const .fromLTRB(1, 2, 3, 4),
+      );
+      final (_, edgePadding, animated) = harness.expectSetRegion();
+      check(edgePadding.left).equals(1);
+      check(edgePadding.top).equals(2);
+      check(edgePadding.right).equals(3);
+      check(edgePadding.bottom).equals(4);
+      check(animated).isTrue;
+    });
+
+    test('setRegion pads nothing by default', () async {
+      final harness = buildHarness();
+      await harness.controller.setRegion(sampleRegion);
+      final (_, edgePadding, _) = harness.expectSetRegion();
+      check([
+        edgePadding.top,
+        edgePadding.left,
+        edgePadding.bottom,
+        edgePadding.right,
+      ]).deepEquals([0, 0, 0, 0]);
+    });
+
+    for (final (name, insets) in [
+      ('edgePadding.top', const EdgeInsets.only(top: -1)),
+      ('edgePadding.left', const EdgeInsets.only(left: .infinity)),
+      ('edgePadding.bottom', const EdgeInsets.only(bottom: .nan)),
+      ('edgePadding.right', const EdgeInsets.only(right: -0.5)),
+    ]) {
+      test('an invalid $name fails the Future and sends nothing', () async {
+        final harness = buildHarness();
+        await check(
+          harness.controller.setRegion(sampleRegion, edgePadding: insets),
+        ).throws<ArgumentError>(.it()..has('name', (e) => e.name).equals(name));
+        harness.expectCalls([]);
+      });
+    }
 
     test('setCenter forwards the coordinate', () async {
       final harness = buildHarness();
@@ -236,6 +278,20 @@ void main() {
       harness.controller.eventHandler.onAnnotationSelect('a');
       final sunk = harness.expectSink<MKAnnotationId>('annotationSelect');
       check(sunk).equals(const .new('a'));
+    });
+
+    test('onAnnotationTap', () {
+      final harness = buildHarness();
+      harness.controller.eventHandler.onAnnotationTap('a');
+      check(harness.expectSink<MKAnnotationId>('annotationTap'))
+          .equals(const .new('a'));
+    });
+
+    test('onClusterTap delivers the ids as a set', () {
+      final harness = buildHarness();
+      harness.controller.eventHandler.onClusterTap(['b', 'a']);
+      check(harness.expectSink<Set<MKAnnotationId>>('clusterTap'))
+          .deepEquals(<MKAnnotationId>{const .new('a'), const .new('b')});
     });
 
     test('onUserTrackingModeChanged delivers the new mode', () {

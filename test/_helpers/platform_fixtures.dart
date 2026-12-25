@@ -51,5 +51,6 @@ PlatformMapConfiguration platformConfiguration() => .new(
   isScrollEnabled: true,
   isZoomEnabled: true,
   isPitchEnabled: true,
+  clusterConsumesTapEvents: false,
   selectableMapFeatures: const [],
 );

@@ -27,7 +27,8 @@
 //   invalid-icon          — undecodable image bytes or an unknown SF Symbol.
 //   unavailable-poi-category — a point-of-interest category newer than the
 //                           running OS.
-//   invalid-argument      — a value MapKit rejects (zoom range, boundary).
+//   invalid-argument      — a value MapKit rejects (zoom range, boundary), or
+//                           an `edgePadding` that leaves no room in the map.
 // Unknown ids are reported, not ignored: select/deselect/remove return
 // whether they found the object, and an update's `toChange` adds an object
 // native doesn't have. Reads that need a layout return null before the first
@@ -283,6 +284,23 @@ enum PlatformMapFeatureOptions {
 
 enum PlatformAnnotationIconType { marker, image }
 
+/// The shape MapKit uses to tell whether an annotation collides with others
+/// (`MKAnnotationView.CollisionMode`).
+/// See: https://developer.apple.com/documentation/mapkit/mkannotationview/collisionmode-swift.enum
+enum PlatformAnnotationViewCollisionMode {
+  /// MapKit's own choice for this kind of annotation. Default.
+  automatic,
+
+  /// The whole rectangle of the annotation view.
+  rectangle,
+
+  /// A circle inscribed in the rectangle of the annotation view.
+  circle,
+
+  /// Collides with nothing.
+  none,
+}
+
 /// MKMapFeatureAnnotation.FeatureType.
 enum PlatformMapFeatureType { pointOfInterest, territory, physicalFeature }
 
@@ -386,15 +404,20 @@ class PlatformAnnotation {
     required this.coordinate,
     required this.icon,
     required this.calloutConsumesTapEvents,
+    required this.consumeTapEvents,
+    required this.isEnabled,
     required this.alpha,
     required this.anchorPointX,
     required this.anchorPointY,
     required this.isDraggable,
     required this.isHidden,
     required this.zPriority,
+    required this.collisionMode,
     this.title,
     this.subtitle,
     this.clusteringIdentifier,
+    this.displayPriority,
+    this.spokenLabel,
   });
 
   final String id;
@@ -403,6 +426,8 @@ class PlatformAnnotation {
   final String? title;
   final String? subtitle;
   final bool calloutConsumesTapEvents;
+  final bool consumeTapEvents;
+  final bool isEnabled;
   final double alpha;
   final double anchorPointX;
   final double anchorPointY;
@@ -410,6 +435,15 @@ class PlatformAnnotation {
   final bool isHidden;
   final double zPriority;
   final String? clusteringIdentifier;
+  final PlatformAnnotationViewCollisionMode collisionMode;
+
+  /// `MKAnnotationView.displayPriority`; null keeps MapKit's default.
+  final double? displayPriority;
+
+  /// `accessibilityLabel` in the public API. Pigeon generates an `NSObject`
+  /// subclass from this class, and UIKit already declares that name on every
+  /// `NSObject`.
+  final String? spokenLabel;
 }
 
 class PlatformPolyline {
@@ -557,6 +591,7 @@ class PlatformMapConfiguration {
     required this.isScrollEnabled,
     required this.isZoomEnabled,
     required this.isPitchEnabled,
+    required this.clusterConsumesTapEvents,
     required this.selectableMapFeatures,
     this.pointOfInterestFilter,
     this.cameraZoomRange,
@@ -578,6 +613,7 @@ class PlatformMapConfiguration {
   final bool isScrollEnabled;
   final bool isZoomEnabled;
   final bool isPitchEnabled;
+  final bool clusterConsumesTapEvents;
   final List<PlatformMapFeatureOptions> selectableMapFeatures;
   final PlatformPointOfInterestFilter? pointOfInterestFilter;
   final PlatformCameraZoomRange? cameraZoomRange;
@@ -650,8 +686,14 @@ abstract class MapKitHostApi {
   /// `MKMapView.setCamera(_:animated:)`.
   void setCamera(PlatformMapCamera camera, bool animated);
 
-  /// `MKMapView.setRegion(_:animated:)`.
-  void setRegion(PlatformCoordinateRegion region, bool animated);
+  /// `MKMapView.setRegion(_:animated:)`, or
+  /// `MKMapView.setVisibleMapRect(_:edgePadding:animated:)` when an edge of
+  /// [edgePadding] isn't zero. Throws: `invalid-argument`.
+  void setRegion(
+    PlatformCoordinateRegion region,
+    PlatformEdgeInsets edgePadding,
+    bool animated,
+  );
 
   /// `MKMapView.setCenter(_:animated:)`.
   void setCenter(PlatformCoordinate coordinate, bool animated);
@@ -739,6 +781,13 @@ abstract class MapKitFlutterApi {
 
   /// `MKMapViewDelegate.mapView(_:didDeselect:)` for a Flutter annotation.
   void onAnnotationDeselect(String annotationId);
+
+  /// A tap on an annotation whose `consumeTapEvents` is set.
+  void onAnnotationTap(String annotationId);
+
+  /// A tap on a cluster while `clusterConsumesTapEvents` is set: the ids of its
+  /// members, in no particular order.
+  void onClusterTap(List<String> annotationIds);
 
   /// A selected `MKMapFeatureAnnotation` (iOS).
   void onMapFeatureSelected(PlatformMapFeature feature);

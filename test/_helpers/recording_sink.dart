@@ -28,6 +28,12 @@ final class RecordingSink implements MKMapViewEventSink {
       events.add(('annotationDeselect', id));
 
   @override
+  void onAnnotationTap(MKAnnotationId id) => events.add(('annotationTap', id));
+
+  @override
+  void onClusterTap(Set<MKAnnotationId> ids) => events.add(('clusterTap', ids));
+
+  @override
   void onMapFeatureSelected(MKMapFeature feature) =>
       events.add(('mapFeatureSelected', feature));
 

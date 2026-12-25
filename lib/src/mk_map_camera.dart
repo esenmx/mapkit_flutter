@@ -50,8 +50,10 @@ final class MKMapCamera({
   /// Camera at the Web-Mercator [zoomLevel] familiar from tile-based SDKs.
   ///
   /// The conversion `distance = 591657550.5 / 2^(zoomLevel - 1)` is the
-  /// de-facto standard approximation — it ignores latitude and viewport size,
-  /// so treat zoom levels as a convenience, not an exact MapKit concept.
+  /// de-facto standard approximation. It ignores latitude and viewport size, so
+  /// treat zoom levels as a convenience, not an exact MapKit concept: it reads
+  /// `log2(8102 / (viewHeight * cos(latitude)))` above the zoom level of a web
+  /// map with 512-pixel tiles, which is 3 to 4 levels on a phone.
   factory withZoomLevel({
     required CLLocationCoordinate2D centerCoordinate,
     required double zoomLevel,

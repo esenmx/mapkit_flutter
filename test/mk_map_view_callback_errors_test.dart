@@ -35,7 +35,15 @@ void main() {
           onDragEnd: (_) => boom('onAnnotationDragEnd'),
           onCalloutTap: () => boom('onCalloutTap'),
         ),
+        .new(
+          id: const .new('t'),
+          coordinate: infiniteLoop,
+          consumeTapEvents: true,
+          onTap: () => boom('onAnnotationTap'),
+        ),
       },
+      clusterConsumesTapEvents: true,
+      onClusterTap: (_) => boom('onClusterTap'),
       polylines: {
         .new(
           id: const .new('l'),
@@ -105,6 +113,8 @@ void main() {
         api.onUserTrackingModeChanged(.follow),
     'onAnnotationSelect': (api) => api.onAnnotationSelect('a'),
     'onAnnotationDeselect': (api) => api.onAnnotationDeselect('a'),
+    'onAnnotationTap': (api) => api.onAnnotationTap('t'),
+    'onClusterTap': (api) => api.onClusterTap(['a', 't']),
     'onMapFeatureSelected': (api) => api.onMapFeatureSelected(
       PlatformMapFeature(featureType: .territory, coordinate: coordinate),
     ),

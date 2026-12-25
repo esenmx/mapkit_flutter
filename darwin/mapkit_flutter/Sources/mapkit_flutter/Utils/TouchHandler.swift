@@ -13,24 +13,44 @@ class TouchHandler {
     /// A tap on an annotation view selects the annotation; it is not a map tap.
     static func handleMapTaps(tap: PlatformGestureRecognizer, flutterApi: FlutterEventSender?, in view: MKMapView) {
         let locationInView = tap.location(in: view)
-        guard !hitsAnnotationView(at: locationInView, in: view) else { return }
+        guard annotationView(at: locationInView, in: view) == nil else { return }
         let coord: CLLocationCoordinate2D = view.convert(locationInView, toCoordinateFrom: view)
         handleMapTap(at: coord, flutterApi: flutterApi, in: view)
     }
 
-    /// Walks the subviews rather than hit-testing: macOS `MKMapView.hitTest`
-    /// answers with the map itself.
-    private static func hitsAnnotationView(at point: CGPoint, in view: MKMapView) -> Bool {
-        func search(_ parent: PlatformView) -> Bool {
-            parent.subviews.contains { child in
-                guard !child.isHidden, child.platformAlpha > 0 else { return false }
-                if child is MKAnnotationView {
-                    return child.convert(child.bounds, to: view).contains(point)
-                }
-                return search(child)
-            }
+    /// The top-most annotation view at `point` that takes touches.
+    static func annotationView(at point: CGPoint, in view: MKMapView) -> MKAnnotationView? {
+        // MapKit draws by the layer's position: the priority first, then how far
+        // south the pin is. The priority alone decides until MapKit has set it.
+        func height(_ pin: MKAnnotationView) -> (CGFloat, Float) {
+            (pin.platformZPosition, (pin.isSelected ? pin.selectedZPriority : pin.zPriority).rawValue)
         }
-        return search(view)
+        return annotationViews(in: view)
+            .filter { pin in
+                ((pin.annotation as? FlutterAnnotation)?.isEnabled ?? true) && covers(pin, point, in: view)
+            }
+            // At the same height, later subviews draw above earlier ones.
+            .reduce(nil) { top, pin in
+                guard let top, height(top) > height(pin) else { return pin }
+                return top
+            }
+    }
+
+    /// Whether `point` of `view` lies on `pin`. A selected marker's balloon grows
+    /// far beyond the view's bounds.
+    static func covers(_ pin: MKAnnotationView, _ point: CGPoint, in view: MKMapView) -> Bool {
+        let areas = pin is MKMarkerAnnotationView && pin.isSelected ? pin.subviews.map(\.frame) : []
+        return ([pin.bounds] + areas).contains { pin.convert($0, to: view).contains(point) }
+    }
+
+    /// Every visible annotation view, bottom to top. Walks the subviews rather
+    /// than hit-testing: macOS `MKMapView.hitTest` answers with the map itself.
+    static func annotationViews(in parent: PlatformView) -> [MKAnnotationView] {
+        parent.subviews.flatMap { child -> [MKAnnotationView] in
+            guard !child.isHidden, child.platformAlpha > 0 else { return [] }
+            if let pin = child as? MKAnnotationView { return [pin] }
+            return annotationViews(in: child)
+        }
     }
 
     /// Fires only the top-most visible consuming overlay under the tap

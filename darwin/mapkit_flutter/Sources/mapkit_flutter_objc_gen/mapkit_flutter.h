@@ -386,6 +386,11 @@ SWIFT_PROTOCOL("_TtP14mapkit_flutter22MapKitFlutterApiBridge_")
 - (void)onAnnotationSelectWithAnnotationId:(NSString * _Nonnull)annotationIdArg error:(MapKitHostError * _Nonnull)error;
 /// <code>MKMapViewDelegate.mapView(_:didDeselect:)</code> for a Flutter annotation.
 - (void)onAnnotationDeselectWithAnnotationId:(NSString * _Nonnull)annotationIdArg error:(MapKitHostError * _Nonnull)error;
+/// A tap on an annotation whose <code>consumeTapEvents</code> is set.
+- (void)onAnnotationTapWithAnnotationId:(NSString * _Nonnull)annotationIdArg error:(MapKitHostError * _Nonnull)error;
+/// A tap on a cluster while <code>clusterConsumesTapEvents</code> is set: the ids of its
+/// members, in no particular order.
+- (void)onClusterTapWithPigeonVar_args:(NSData * _Nonnull)pigeonVar_args error:(MapKitHostError * _Nonnull)error;
 /// A selected <code>MKMapFeatureAnnotation</code> (iOS).
 - (void)onMapFeatureSelectedWithPigeonVar_args:(NSData * _Nonnull)pigeonVar_args error:(MapKitHostError * _Nonnull)error;
 - (void)onAnnotationDragStartWithAnnotationId:(NSString * _Nonnull)annotationIdArg pigeonVar_args:(NSData * _Nonnull)pigeonVar_args error:(MapKitHostError * _Nonnull)error;
@@ -435,7 +440,9 @@ SWIFT_CLASS("_TtC14mapkit_flutter18MapKitHostApiSetup")
 - (void)initializeWithPigeonVar_args:(NSData * _Nonnull)pigeonVar_args wrappedError:(MapKitHostError * _Nonnull)wrappedError;
 /// <code>MKMapView.setCamera(_:animated:)</code>.
 - (void)setCameraWithAnimated:(BOOL)animatedArg pigeonVar_args:(NSData * _Nonnull)pigeonVar_args wrappedError:(MapKitHostError * _Nonnull)wrappedError;
-/// <code>MKMapView.setRegion(_:animated:)</code>.
+/// <code>MKMapView.setRegion(_:animated:)</code>, or
+/// <code>MKMapView.setVisibleMapRect(_:edgePadding:animated:)</code> when an edge of
+/// [edgePadding] isn’t zero. Throws: <code>invalid-argument</code>.
 - (void)setRegionWithAnimated:(BOOL)animatedArg pigeonVar_args:(NSData * _Nonnull)pigeonVar_args wrappedError:(MapKitHostError * _Nonnull)wrappedError;
 /// <code>MKMapView.setCenter(_:animated:)</code>.
 - (void)setCenterWithAnimated:(BOOL)animatedArg pigeonVar_args:(NSData * _Nonnull)pigeonVar_args wrappedError:(MapKitHostError * _Nonnull)wrappedError;
@@ -511,16 +518,19 @@ SWIFT_CLASS("_TtC14mapkit_flutter23MessagesPigeonTypedData")
 
 @class PlatformCoordinateBridge;
 @class PlatformAnnotationIconBridge;
+SWIFT_ENUM_FWD_DECL(NSInteger, PlatformAnnotationViewCollisionMode)
 /// Generated bridge class from Pigeon that moves data from Swift to Objective-C.
 SWIFT_CLASS("_TtC14mapkit_flutter24PlatformAnnotationBridge")
 @interface PlatformAnnotationBridge : NSObject
-- (nonnull instancetype)initWithId:(NSString * _Nonnull)id coordinate:(PlatformCoordinateBridge * _Nonnull)coordinate icon:(PlatformAnnotationIconBridge * _Nonnull)icon title:(NSString * _Nullable)title subtitle:(NSString * _Nullable)subtitle calloutConsumesTapEvents:(BOOL)calloutConsumesTapEvents alpha:(double)alpha anchorPointX:(double)anchorPointX anchorPointY:(double)anchorPointY isDraggable:(BOOL)isDraggable isHidden:(BOOL)isHidden zPriority:(double)zPriority clusteringIdentifier:(NSString * _Nullable)clusteringIdentifier OBJC_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)initWithId:(NSString * _Nonnull)id coordinate:(PlatformCoordinateBridge * _Nonnull)coordinate icon:(PlatformAnnotationIconBridge * _Nonnull)icon title:(NSString * _Nullable)title subtitle:(NSString * _Nullable)subtitle calloutConsumesTapEvents:(BOOL)calloutConsumesTapEvents consumeTapEvents:(BOOL)consumeTapEvents isEnabled:(BOOL)isEnabled alpha:(double)alpha anchorPointX:(double)anchorPointX anchorPointY:(double)anchorPointY isDraggable:(BOOL)isDraggable isHidden:(BOOL)isHidden zPriority:(double)zPriority clusteringIdentifier:(NSString * _Nullable)clusteringIdentifier collisionMode:(enum PlatformAnnotationViewCollisionMode)collisionMode displayPriority:(NSNumber * _Nullable)displayPriority spokenLabel:(NSString * _Nullable)spokenLabel OBJC_DESIGNATED_INITIALIZER;
 @property (nonatomic, strong) NSString * _Nonnull id;
 @property (nonatomic, strong) PlatformCoordinateBridge * _Nonnull coordinate;
 @property (nonatomic, strong) PlatformAnnotationIconBridge * _Nonnull icon;
 @property (nonatomic, strong) NSString * _Nullable title;
 @property (nonatomic, strong) NSString * _Nullable subtitle;
 @property (nonatomic) BOOL calloutConsumesTapEvents;
+@property (nonatomic) BOOL consumeTapEvents;
+@property (nonatomic) BOOL isEnabled;
 @property (nonatomic) double alpha;
 @property (nonatomic) double anchorPointX;
 @property (nonatomic) double anchorPointY;
@@ -528,6 +538,13 @@ SWIFT_CLASS("_TtC14mapkit_flutter24PlatformAnnotationBridge")
 @property (nonatomic) BOOL isHidden;
 @property (nonatomic) double zPriority;
 @property (nonatomic, strong) NSString * _Nullable clusteringIdentifier;
+@property (nonatomic) enum PlatformAnnotationViewCollisionMode collisionMode;
+/// <code>MKAnnotationView.displayPriority</code>; null keeps MapKit’s default.
+@property (nonatomic, strong) NSNumber * _Nullable displayPriority;
+/// <code>accessibilityLabel</code> in the public API. Pigeon generates an <code>NSObject</code>
+/// subclass from this class, and UIKit already declares that name on every
+/// <code>NSObject</code>.
+@property (nonatomic, strong) NSString * _Nullable spokenLabel;
 - (nonnull instancetype)init SWIFT_UNAVAILABLE;
 + (nonnull instancetype)new SWIFT_UNAVAILABLE_MSG("-init is unavailable");
 @end
@@ -559,6 +576,20 @@ SWIFT_CLASS("_TtC14mapkit_flutter28PlatformAnnotationIconBridge")
 typedef SWIFT_ENUM(NSInteger, PlatformAnnotationIconType, closed) {
   PlatformAnnotationIconTypeMarker = 0,
   PlatformAnnotationIconTypeImage = 1,
+};
+
+/// The shape MapKit uses to tell whether an annotation collides with others
+/// (<code>MKAnnotationView.CollisionMode</code>).
+/// See: https://developer.apple.com/documentation/mapkit/mkannotationview/collisionmode-swift.enum
+typedef SWIFT_ENUM(NSInteger, PlatformAnnotationViewCollisionMode, closed) {
+/// MapKit’s own choice for this kind of annotation. Default.
+  PlatformAnnotationViewCollisionModeAutomatic = 0,
+/// The whole rectangle of the annotation view.
+  PlatformAnnotationViewCollisionModeRectangle = 1,
+/// A circle inscribed in the rectangle of the annotation view.
+  PlatformAnnotationViewCollisionModeCircle = 2,
+/// Collides with nothing.
+  PlatformAnnotationViewCollisionModeNone = 3,
 };
 
 /// Mirrors <code>MKMapView.CameraZoomRange</code> — distances in meters.
@@ -672,7 +703,7 @@ SWIFT_ENUM_FWD_DECL(NSInteger, PlatformUserTrackingMode)
 /// Generated bridge class from Pigeon that moves data from Swift to Objective-C.
 SWIFT_CLASS("_TtC14mapkit_flutter30PlatformMapConfigurationBridge")
 @interface PlatformMapConfigurationBridge : NSObject
-- (nonnull instancetype)initWithKind:(enum PlatformMapKind)kind emphasisStyle:(enum PlatformMapEmphasisStyle)emphasisStyle elevationStyle:(enum PlatformMapElevationStyle)elevationStyle showsTraffic:(BOOL)showsTraffic showsCompass:(BOOL)showsCompass showsScale:(BOOL)showsScale showsUserLocation:(BOOL)showsUserLocation showsUserTrackingButton:(BOOL)showsUserTrackingButton userTrackingMode:(enum PlatformUserTrackingMode)userTrackingMode insetsLayoutMarginsFromSafeArea:(BOOL)insetsLayoutMarginsFromSafeArea isRotateEnabled:(BOOL)isRotateEnabled isScrollEnabled:(BOOL)isScrollEnabled isZoomEnabled:(BOOL)isZoomEnabled isPitchEnabled:(BOOL)isPitchEnabled selectableMapFeatures:(NSArray<NSObject *> * _Nonnull)selectableMapFeatures pointOfInterestFilter:(PlatformPointOfInterestFilterBridge * _Nullable)pointOfInterestFilter cameraZoomRange:(PlatformCameraZoomRangeBridge * _Nullable)cameraZoomRange cameraBoundary:(PlatformCoordinateRegionBridge * _Nullable)cameraBoundary layoutMargins:(PlatformEdgeInsetsBridge * _Nullable)layoutMargins OBJC_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)initWithKind:(enum PlatformMapKind)kind emphasisStyle:(enum PlatformMapEmphasisStyle)emphasisStyle elevationStyle:(enum PlatformMapElevationStyle)elevationStyle showsTraffic:(BOOL)showsTraffic showsCompass:(BOOL)showsCompass showsScale:(BOOL)showsScale showsUserLocation:(BOOL)showsUserLocation showsUserTrackingButton:(BOOL)showsUserTrackingButton userTrackingMode:(enum PlatformUserTrackingMode)userTrackingMode insetsLayoutMarginsFromSafeArea:(BOOL)insetsLayoutMarginsFromSafeArea isRotateEnabled:(BOOL)isRotateEnabled isScrollEnabled:(BOOL)isScrollEnabled isZoomEnabled:(BOOL)isZoomEnabled isPitchEnabled:(BOOL)isPitchEnabled clusterConsumesTapEvents:(BOOL)clusterConsumesTapEvents selectableMapFeatures:(NSArray<NSObject *> * _Nonnull)selectableMapFeatures pointOfInterestFilter:(PlatformPointOfInterestFilterBridge * _Nullable)pointOfInterestFilter cameraZoomRange:(PlatformCameraZoomRangeBridge * _Nullable)cameraZoomRange cameraBoundary:(PlatformCoordinateRegionBridge * _Nullable)cameraBoundary layoutMargins:(PlatformEdgeInsetsBridge * _Nullable)layoutMargins OBJC_DESIGNATED_INITIALIZER;
 @property (nonatomic) enum PlatformMapKind kind;
 @property (nonatomic) enum PlatformMapEmphasisStyle emphasisStyle;
 @property (nonatomic) enum PlatformMapElevationStyle elevationStyle;
@@ -687,6 +718,7 @@ SWIFT_CLASS("_TtC14mapkit_flutter30PlatformMapConfigurationBridge")
 @property (nonatomic) BOOL isScrollEnabled;
 @property (nonatomic) BOOL isZoomEnabled;
 @property (nonatomic) BOOL isPitchEnabled;
+@property (nonatomic) BOOL clusterConsumesTapEvents;
 @property (nonatomic, copy) NSArray<NSObject *> * _Nonnull selectableMapFeatures;
 @property (nonatomic, strong) PlatformPointOfInterestFilterBridge * _Nullable pointOfInterestFilter;
 @property (nonatomic, strong) PlatformCameraZoomRangeBridge * _Nullable cameraZoomRange;

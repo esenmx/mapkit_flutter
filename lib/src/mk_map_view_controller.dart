@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show EdgeInsets;
 import 'package:flutter/services.dart';
+import 'package:mapkit_flutter/src/_internal/edge_insets_wire.dart';
 import 'package:mapkit_flutter/src/_internal/map_object_updates.dart';
+import 'package:mapkit_flutter/src/_internal/validate.dart';
 import 'package:mapkit_flutter/src/cl_location_coordinate_2d.dart';
 import 'package:mapkit_flutter/src/exceptions.dart';
 import 'package:mapkit_flutter/src/messages.g.dart';
@@ -27,6 +30,8 @@ abstract interface class MKMapViewEventSink {
   void onUserTrackingModeChanged(MKUserTrackingMode mode);
   void onAnnotationSelect(MKAnnotationId id);
   void onAnnotationDeselect(MKAnnotationId id);
+  void onAnnotationTap(MKAnnotationId id);
+  void onClusterTap(Set<MKAnnotationId> ids);
   void onMapFeatureSelected(MKMapFeature feature);
   void onAnnotationDragStart(
     MKAnnotationId id,
@@ -70,6 +75,14 @@ abstract interface class MKMapViewEventSink {
 /// All platform calls run through a type-safe Pigeon channel and are
 /// serialized onto an internal queue, so concurrent calls execute in source
 /// order. Failures surface as [MapKitException]s.
+///
+/// The Future of a camera move ([setCamera], [setRegion], [setCenter])
+/// completes when the move starts, not when an animation ends:
+/// `MKMapView.onCameraIdle` reports that. Before the first layout it completes
+/// at once; the move follows at that layout, unless a later one replaced it.
+///
+/// [takeSnapshot] and [openLookAround] hold the queue until they finish; later
+/// calls and the widget's own updates wait behind them.
 abstract interface class MKMapViewController {
   /// The current camera (`MKMapView.camera`), or `null` while the view has no
   /// layout (before the first frame) — MapKit has no meaningful camera for a
@@ -83,8 +96,20 @@ abstract interface class MKMapViewController {
   /// `MKMapView.setCamera(_:animated:)`.
   Future<void> setCamera(MKMapCamera camera, {bool animated = true});
 
-  /// `MKMapView.setRegion(_:animated:)`.
-  Future<void> setRegion(MKCoordinateRegion region, {bool animated = true});
+  /// `MKMapView.setRegion(_:animated:)` — fits [region] into the area inside
+  /// `MKMapView.layoutMargins`, north up and without pitch.
+  ///
+  /// [edgePadding] keeps that many more points free at each edge for this move,
+  /// for example above a sheet. Every edge must be finite and `>= 0`, else the
+  /// Future fails with an [ArgumentError]. Padding that leaves no room in the
+  /// map fails it with a [MapKitPlatformException] with code
+  /// `invalid-argument`. Before the first layout the Future completes at once,
+  /// and the move waits for a layout with room.
+  Future<void> setRegion(
+    MKCoordinateRegion region, {
+    EdgeInsets edgePadding = .zero,
+    bool animated = true,
+  });
 
   /// `MKMapView.setCenter(_:animated:)` — pans without changing distance,
   /// heading, or pitch.
@@ -276,11 +301,19 @@ final class MKMapViewControllerImpl._(
       });
 
   @override
-  Future<void> setRegion(MKCoordinateRegion region, {bool animated = true}) =>
-      _enqueue(() async {
-        await _host.setRegion(region.toPlatform(), animated);
-        _dropInitialCamera();
-      });
+  Future<void> setRegion(
+    MKCoordinateRegion region, {
+    EdgeInsets edgePadding = .zero,
+    bool animated = true,
+  }) => _enqueue(() async {
+    checkInsets(edgePadding, 'edgePadding');
+    await _host.setRegion(
+      region.toPlatform(),
+      edgePadding.toPlatform(),
+      animated,
+    );
+    _dropInitialCamera();
+  });
 
   @override
   Future<void> setCenter(
@@ -598,6 +631,18 @@ final class _MKMapViewFlutterApi(final MKMapViewEventSink _sink)
   void onAnnotationDeselect(String annotationId) => _deliver(
     'onAnnotationDeselect',
     () => _sink.onAnnotationDeselect(.new(annotationId)),
+  );
+
+  @override
+  void onAnnotationTap(String annotationId) => _deliver(
+    'onAnnotationTap',
+    () => _sink.onAnnotationTap(.new(annotationId)),
+  );
+
+  @override
+  void onClusterTap(List<String> annotationIds) => _deliver(
+    'onClusterTap',
+    () => _sink.onClusterTap({for (final id in annotationIds) .new(id)}),
   );
 
   @override

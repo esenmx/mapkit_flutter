@@ -19,9 +19,21 @@ extension MapKitViewHost {
             return
         }
         #endif
+        let byApp = (view.annotation as? FlutterAnnotation)
+            .map { self.programmaticSelections.remove($0.id) != nil } ?? false
+        if let annotation = view.annotation, !byApp, self.consumesTap(annotation) {
+            self.revertSelection(of: annotation)
+            #if os(iOS)
+            if self.isPressed(view) { return }
+            #endif
+            self.deliverTap(on: annotation)
+            return
+        }
         guard let annotation = view.annotation as? FlutterAnnotation else { return }
         let id = annotation.id
+        self.revertedSelections.remove(id)
         self.currentlySelectedAnnotation = id
+        view.isEnabled = annotation.isEnabled
         #if os(iOS)
         self.syncCalloutTapGestureRecognizer(for: annotation, on: view)
         #endif
@@ -34,6 +46,8 @@ extension MapKitViewHost {
     public func mapView(_ mapView: MKMapView, didDeselect view: MKAnnotationView) {
         guard let annotation = view.annotation as? FlutterAnnotation else { return }
         let id = annotation.id
+        if self.revertedSelections.remove(id) != nil { return }
+        self.programmaticSelections.remove(id)
         if self.currentlySelectedAnnotation == id {
             self.currentlySelectedAnnotation = nil
         }
@@ -108,12 +122,31 @@ extension MapKitViewHost {
         view.platformAlpha = CGFloat(annotation.alpha)
         view.isDraggable = annotation.isDraggable
         view.clusteringIdentifier = annotation.clusteringIdentifier
-
+        self.applyViewState(annotation, to: view)
         return view
     }
 
+    /// The view properties a new, a reused and an updated view all take from
+    /// here, so none of them keeps another annotation's value.
+    func applyViewState(_ annotation: FlutterAnnotation, to view: MKAnnotationView) {
+        let defaults = CollisionDefaults.of(view)
+        view.displayPriority = annotation.displayPriority
+            .map { MKFeatureDisplayPriority(rawValue: Float($0)) } ?? defaults.displayPriority
+        view.collisionMode = annotation.collisionMode.mkMode ?? defaults.collisionMode
+        // MapKit doesn't select a disabled view, but the app may.
+        view.isEnabled = annotation.isEnabled || self.programmaticSelections.contains(annotation.id)
+        #if os(iOS)
+        // MapKit's `isEnabled` alone still lets UIKit deliver the touch here.
+        view.isUserInteractionEnabled = annotation.isEnabled
+        view.accessibilityLabel = annotation.spokenLabel
+        #elseif os(macOS)
+        // `nil` would not bring MapKit's own label back, which is the title.
+        view.setAccessibilityLabel(annotation.spokenLabel ?? annotation.title)
+        #endif
+    }
+
     func annotationsToAdd(_ toAdd: [FlutterAnnotation]) {
-        let stale = toAdd.compactMap { self.annotationsById.removeValue(forKey: $0.id) }
+        let stale = toAdd.compactMap { self.forgetAnnotation(id: $0.id) }
         if !stale.isEmpty {
             self.mapView.removeAnnotations(stale)
         }
@@ -136,7 +169,7 @@ extension MapKitViewHost {
     }
 
     func annotationsToRemove(_ annotationIds: [String]) {
-        let toRemove = annotationIds.compactMap { self.annotationsById.removeValue(forKey: $0) }
+        let toRemove = annotationIds.compactMap { self.forgetAnnotation(id: $0) }
         if !toRemove.isEmpty {
             self.mapView.removeAnnotations(toRemove)
         }
@@ -147,8 +180,18 @@ extension MapKitViewHost {
     @discardableResult
     func selectAnnotation(with id: String) -> Bool {
         guard let annotation = self.getAnnotation(with: id), !annotation.isHidden else { return false }
+        if !self.isAnnotationSelected(with: id) {
+            self.programmaticSelections.insert(id)
+            self.mapView.view(for: annotation)?.isEnabled = true
+        }
         self.mapView.selectAnnotation(annotation, animated: true)
-        return self.isAnnotationSelected(with: id)
+        let isSelected = self.isAnnotationSelected(with: id)
+        // Left behind, the mark would take the user's next tap for the app's.
+        if !isSelected {
+            self.programmaticSelections.remove(id)
+            self.mapView.view(for: annotation)?.isEnabled = annotation.isEnabled
+        }
+        return isSelected
     }
 
     /// `false` when the id is not on the map.
@@ -156,6 +199,7 @@ extension MapKitViewHost {
     func deselectAnnotation(with id: String) -> Bool {
         guard let annotation = self.getAnnotation(with: id) else { return false }
         self.mapView.deselectAnnotation(annotation, animated: true)
+        self.programmaticSelections.remove(id)
         return true
     }
 
@@ -164,10 +208,15 @@ extension MapKitViewHost {
     }
 
     private func removeAnnotation(id: String) {
-        if let flutterAnnotation: FlutterAnnotation = self.getAnnotation(with: id) {
-            self.annotationsById.removeValue(forKey: id)
+        if let flutterAnnotation = self.forgetAnnotation(id: id) {
             self.mapView.removeAnnotation(flutterAnnotation)
         }
+    }
+
+    private func forgetAnnotation(id: String) -> FlutterAnnotation? {
+        self.programmaticSelections.remove(id)
+        self.revertedSelections.remove(id)
+        return self.annotationsById.removeValue(forKey: id)
     }
 
     func initInfoWindow(annotation: FlutterAnnotation, annotationView: MKAnnotationView) {
@@ -299,9 +348,14 @@ extension MapKitViewHost {
         oldAnnotation.isHidden = annotation.isHidden
         oldAnnotation.isDraggable = annotation.isDraggable
         oldAnnotation.calloutConsumesTapEvents = annotation.calloutConsumesTapEvents
+        oldAnnotation.consumeTapEvents = annotation.consumeTapEvents
+        oldAnnotation.isEnabled = annotation.isEnabled
         oldAnnotation.title = annotation.title
         oldAnnotation.subtitle = annotation.subtitle
         oldAnnotation.clusteringIdentifier = annotation.clusteringIdentifier
+        oldAnnotation.collisionMode = annotation.collisionMode
+        oldAnnotation.displayPriority = annotation.displayPriority
+        oldAnnotation.spokenLabel = annotation.spokenLabel
         oldAnnotation.icon = annotation.icon
 
         if annotation.isHidden && self.isAnnotationSelected(with: annotation.id) {
@@ -316,6 +370,7 @@ extension MapKitViewHost {
             view.isDraggable = annotation.isDraggable
             view.zPriority = MKAnnotationViewZPriority(rawValue: Float(annotation.zPriority))
             view.clusteringIdentifier = annotation.clusteringIdentifier
+            self.applyViewState(annotation, to: view)
             if annotation.icon.isCustomImage {
                 view.image = annotation.icon.image
                 Self.applyAnchor(annotation, to: view)

@@ -33,6 +33,11 @@ typedef MKMapFeatureOptions = PlatformMapFeatureOptions;
 /// MKMapFeatureAnnotation.FeatureType.
 typedef MKMapFeatureType = PlatformMapFeatureType;
 
+/// `MKAnnotationView.CollisionMode` — the shape MapKit tests for collisions
+/// between annotations, plus `automatic`: MapKit's own choice for that kind of
+/// annotation.
+typedef MKAnnotationViewCollisionMode = PlatformAnnotationViewCollisionMode;
+
 /// `MKOverlayLevel` — overlay placement relative to roads and labels.
 typedef MKOverlayLevel = PlatformOverlayLevel;
 

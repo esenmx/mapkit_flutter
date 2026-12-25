@@ -98,8 +98,10 @@ private func wrapNumber(number: Any) -> MessagesNumberWrapper {
       return MessagesNumberWrapper(number: NSNumber(value: value.rawValue), type: 13)
     case let value as PlatformAnnotationIconType:
       return MessagesNumberWrapper(number: NSNumber(value: value.rawValue), type: 14)
-    case let value as PlatformMapFeatureType:
+    case let value as PlatformAnnotationViewCollisionMode:
       return MessagesNumberWrapper(number: NSNumber(value: value.rawValue), type: 15)
+    case let value as PlatformMapFeatureType:
+      return MessagesNumberWrapper(number: NSNumber(value: value.rawValue), type: 16)
     default:
       return MessagesNumberWrapper(number: NSNumber(value: 0), type: 0)
   }
@@ -136,6 +138,8 @@ private func unwrapNumber(wrappedNumber: MessagesNumberWrapper) -> Any {
     case 14:
       return PlatformAnnotationIconType(rawValue: wrappedNumber.number.intValue)!
     case 15:
+      return PlatformAnnotationViewCollisionMode(rawValue: wrappedNumber.number.intValue)!
+    case 16:
       return PlatformMapFeatureType(rawValue: wrappedNumber.number.intValue)!
     default:
       return wrappedNumber.number.int64Value
@@ -630,6 +634,20 @@ fileprivate enum PigeonEngineKeys {
 @objc enum PlatformAnnotationIconType: Int, CaseIterable {
   case marker = 0
   case image = 1
+}
+
+/// The shape MapKit uses to tell whether an annotation collides with others
+/// (`MKAnnotationView.CollisionMode`).
+/// See: https://developer.apple.com/documentation/mapkit/mkannotationview/collisionmode-swift.enum
+@objc enum PlatformAnnotationViewCollisionMode: Int, CaseIterable {
+  /// MapKit's own choice for this kind of annotation. Default.
+  case automatic = 0
+  /// The whole rectangle of the annotation view.
+  case rectangle = 1
+  /// A circle inscribed in the rectangle of the annotation view.
+  case circle = 2
+  /// Collides with nothing.
+  case none = 3
 }
 
 /// MKMapFeatureAnnotation.FeatureType.
@@ -1253,6 +1271,8 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
   var title: String? = nil
   var subtitle: String? = nil
   var calloutConsumesTapEvents: Bool
+  var consumeTapEvents: Bool
+  var isEnabled: Bool
   var alpha: Double
   var anchorPointX: Double
   var anchorPointY: Double
@@ -1260,6 +1280,13 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
   var isHidden: Bool
   var zPriority: Double
   var clusteringIdentifier: String? = nil
+  var collisionMode: PlatformAnnotationViewCollisionMode
+  /// `MKAnnotationView.displayPriority`; null keeps MapKit's default.
+  var displayPriority: Double? = nil
+  /// `accessibilityLabel` in the public API. Pigeon generates an `NSObject`
+  /// subclass from this class, and UIKit already declares that name on every
+  /// `NSObject`.
+  var spokenLabel: String? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -1270,13 +1297,18 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
     let title: String? = nilOrValue(pigeonVar_list[3])
     let subtitle: String? = nilOrValue(pigeonVar_list[4])
     let calloutConsumesTapEvents = pigeonVar_list[5] as! Bool
-    let alpha = pigeonVar_list[6] as! Double
-    let anchorPointX = pigeonVar_list[7] as! Double
-    let anchorPointY = pigeonVar_list[8] as! Double
-    let isDraggable = pigeonVar_list[9] as! Bool
-    let isHidden = pigeonVar_list[10] as! Bool
-    let zPriority = pigeonVar_list[11] as! Double
-    let clusteringIdentifier: String? = nilOrValue(pigeonVar_list[12])
+    let consumeTapEvents = pigeonVar_list[6] as! Bool
+    let isEnabled = pigeonVar_list[7] as! Bool
+    let alpha = pigeonVar_list[8] as! Double
+    let anchorPointX = pigeonVar_list[9] as! Double
+    let anchorPointY = pigeonVar_list[10] as! Double
+    let isDraggable = pigeonVar_list[11] as! Bool
+    let isHidden = pigeonVar_list[12] as! Bool
+    let zPriority = pigeonVar_list[13] as! Double
+    let clusteringIdentifier: String? = nilOrValue(pigeonVar_list[14])
+    let collisionMode = pigeonVar_list[15] as! PlatformAnnotationViewCollisionMode
+    let displayPriority: Double? = nilOrValue(pigeonVar_list[16])
+    let spokenLabel: String? = nilOrValue(pigeonVar_list[17])
 
     return PlatformAnnotation(
       id: id,
@@ -1285,13 +1317,18 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
       title: title,
       subtitle: subtitle,
       calloutConsumesTapEvents: calloutConsumesTapEvents,
+      consumeTapEvents: consumeTapEvents,
+      isEnabled: isEnabled,
       alpha: alpha,
       anchorPointX: anchorPointX,
       anchorPointY: anchorPointY,
       isDraggable: isDraggable,
       isHidden: isHidden,
       zPriority: zPriority,
-      clusteringIdentifier: clusteringIdentifier
+      clusteringIdentifier: clusteringIdentifier,
+      collisionMode: collisionMode,
+      displayPriority: displayPriority,
+      spokenLabel: spokenLabel
     )
   }
   func toList() -> [Any?] {
@@ -1302,6 +1339,8 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
       title,
       subtitle,
       calloutConsumesTapEvents,
+      consumeTapEvents,
+      isEnabled,
       alpha,
       anchorPointX,
       anchorPointY,
@@ -1309,13 +1348,16 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
       isHidden,
       zPriority,
       clusteringIdentifier,
+      collisionMode,
+      displayPriority,
+      spokenLabel,
     ]
   }
   static func == (lhs: PlatformAnnotation, rhs: PlatformAnnotation) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.id, rhs.id) && MessagesPigeonInternal.deepEquals(lhs.coordinate, rhs.coordinate) && MessagesPigeonInternal.deepEquals(lhs.icon, rhs.icon) && MessagesPigeonInternal.deepEquals(lhs.title, rhs.title) && MessagesPigeonInternal.deepEquals(lhs.subtitle, rhs.subtitle) && MessagesPigeonInternal.deepEquals(lhs.calloutConsumesTapEvents, rhs.calloutConsumesTapEvents) && MessagesPigeonInternal.deepEquals(lhs.alpha, rhs.alpha) && MessagesPigeonInternal.deepEquals(lhs.anchorPointX, rhs.anchorPointX) && MessagesPigeonInternal.deepEquals(lhs.anchorPointY, rhs.anchorPointY) && MessagesPigeonInternal.deepEquals(lhs.isDraggable, rhs.isDraggable) && MessagesPigeonInternal.deepEquals(lhs.isHidden, rhs.isHidden) && MessagesPigeonInternal.deepEquals(lhs.zPriority, rhs.zPriority) && MessagesPigeonInternal.deepEquals(lhs.clusteringIdentifier, rhs.clusteringIdentifier)
+    return MessagesPigeonInternal.deepEquals(lhs.id, rhs.id) && MessagesPigeonInternal.deepEquals(lhs.coordinate, rhs.coordinate) && MessagesPigeonInternal.deepEquals(lhs.icon, rhs.icon) && MessagesPigeonInternal.deepEquals(lhs.title, rhs.title) && MessagesPigeonInternal.deepEquals(lhs.subtitle, rhs.subtitle) && MessagesPigeonInternal.deepEquals(lhs.calloutConsumesTapEvents, rhs.calloutConsumesTapEvents) && MessagesPigeonInternal.deepEquals(lhs.consumeTapEvents, rhs.consumeTapEvents) && MessagesPigeonInternal.deepEquals(lhs.isEnabled, rhs.isEnabled) && MessagesPigeonInternal.deepEquals(lhs.alpha, rhs.alpha) && MessagesPigeonInternal.deepEquals(lhs.anchorPointX, rhs.anchorPointX) && MessagesPigeonInternal.deepEquals(lhs.anchorPointY, rhs.anchorPointY) && MessagesPigeonInternal.deepEquals(lhs.isDraggable, rhs.isDraggable) && MessagesPigeonInternal.deepEquals(lhs.isHidden, rhs.isHidden) && MessagesPigeonInternal.deepEquals(lhs.zPriority, rhs.zPriority) && MessagesPigeonInternal.deepEquals(lhs.clusteringIdentifier, rhs.clusteringIdentifier) && MessagesPigeonInternal.deepEquals(lhs.collisionMode, rhs.collisionMode) && MessagesPigeonInternal.deepEquals(lhs.displayPriority, rhs.displayPriority) && MessagesPigeonInternal.deepEquals(lhs.spokenLabel, rhs.spokenLabel)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -1326,6 +1368,8 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: title, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: subtitle, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: calloutConsumesTapEvents, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: consumeTapEvents, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: isEnabled, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: alpha, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: anchorPointX, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: anchorPointY, hasher: &hasher)
@@ -1333,10 +1377,13 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: isHidden, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: zPriority, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: clusteringIdentifier, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: collisionMode, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: displayPriority, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: spokenLabel, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformAnnotation(id: \(String(describing: id)), coordinate: \(String(describing: coordinate)), icon: \(String(describing: icon)), title: \(String(describing: title)), subtitle: \(String(describing: subtitle)), calloutConsumesTapEvents: \(String(describing: calloutConsumesTapEvents)), alpha: \(String(describing: alpha)), anchorPointX: \(String(describing: anchorPointX)), anchorPointY: \(String(describing: anchorPointY)), isDraggable: \(String(describing: isDraggable)), isHidden: \(String(describing: isHidden)), zPriority: \(String(describing: zPriority)), clusteringIdentifier: \(String(describing: clusteringIdentifier)))"
+    return "PlatformAnnotation(id: \(String(describing: id)), coordinate: \(String(describing: coordinate)), icon: \(String(describing: icon)), title: \(String(describing: title)), subtitle: \(String(describing: subtitle)), calloutConsumesTapEvents: \(String(describing: calloutConsumesTapEvents)), consumeTapEvents: \(String(describing: consumeTapEvents)), isEnabled: \(String(describing: isEnabled)), alpha: \(String(describing: alpha)), anchorPointX: \(String(describing: anchorPointX)), anchorPointY: \(String(describing: anchorPointY)), isDraggable: \(String(describing: isDraggable)), isHidden: \(String(describing: isHidden)), zPriority: \(String(describing: zPriority)), clusteringIdentifier: \(String(describing: clusteringIdentifier)), collisionMode: \(String(describing: collisionMode)), displayPriority: \(String(describing: displayPriority)), spokenLabel: \(String(describing: spokenLabel)))"
   }
 }
 
@@ -1349,13 +1396,18 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
     title: NSString? = nil,
     subtitle: NSString? = nil,
     calloutConsumesTapEvents: Bool,
+    consumeTapEvents: Bool,
+    isEnabled: Bool,
     alpha: Double,
     anchorPointX: Double,
     anchorPointY: Double,
     isDraggable: Bool,
     isHidden: Bool,
     zPriority: Double,
-    clusteringIdentifier: NSString? = nil
+    clusteringIdentifier: NSString? = nil,
+    collisionMode: PlatformAnnotationViewCollisionMode,
+    displayPriority: NSNumber? = nil,
+    spokenLabel: NSString? = nil
   ) {
     self.id = id
     self.coordinate = coordinate
@@ -1363,6 +1415,8 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
     self.title = title
     self.subtitle = subtitle
     self.calloutConsumesTapEvents = calloutConsumesTapEvents
+    self.consumeTapEvents = consumeTapEvents
+    self.isEnabled = isEnabled
     self.alpha = alpha
     self.anchorPointX = anchorPointX
     self.anchorPointY = anchorPointY
@@ -1370,6 +1424,9 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
     self.isHidden = isHidden
     self.zPriority = zPriority
     self.clusteringIdentifier = clusteringIdentifier
+    self.collisionMode = collisionMode
+    self.displayPriority = displayPriority
+    self.spokenLabel = spokenLabel
   }
   @objc var id: NSString
   @objc var coordinate: PlatformCoordinateBridge
@@ -1377,6 +1434,8 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
   @objc var title: NSString? = nil
   @objc var subtitle: NSString? = nil
   @objc var calloutConsumesTapEvents: Bool
+  @objc var consumeTapEvents: Bool
+  @objc var isEnabled: Bool
   @objc var alpha: Double
   @objc var anchorPointX: Double
   @objc var anchorPointY: Double
@@ -1384,6 +1443,13 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
   @objc var isHidden: Bool
   @objc var zPriority: Double
   @objc var clusteringIdentifier: NSString? = nil
+  @objc var collisionMode: PlatformAnnotationViewCollisionMode
+  /// `MKAnnotationView.displayPriority`; null keeps MapKit's default.
+  @objc var displayPriority: NSNumber? = nil
+  /// `accessibilityLabel` in the public API. Pigeon generates an `NSObject`
+  /// subclass from this class, and UIKit already declares that name on every
+  /// `NSObject`.
+  @objc var spokenLabel: NSString? = nil
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
   static func fromSwift(_ pigeonVar_Class: PlatformAnnotation?) -> PlatformAnnotationBridge? {
@@ -1397,6 +1463,8 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
       title: pigeonVar_Class!.title as NSString?,
       subtitle: pigeonVar_Class!.subtitle as NSString?,
       calloutConsumesTapEvents: pigeonVar_Class!.calloutConsumesTapEvents,
+      consumeTapEvents: pigeonVar_Class!.consumeTapEvents,
+      isEnabled: pigeonVar_Class!.isEnabled,
       alpha: pigeonVar_Class!.alpha,
       anchorPointX: pigeonVar_Class!.anchorPointX,
       anchorPointY: pigeonVar_Class!.anchorPointY,
@@ -1404,6 +1472,9 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
       isHidden: pigeonVar_Class!.isHidden,
       zPriority: pigeonVar_Class!.zPriority,
       clusteringIdentifier: pigeonVar_Class!.clusteringIdentifier as NSString?,
+      collisionMode: pigeonVar_Class!.collisionMode,
+      displayPriority: MessagesPigeonInternal.isNullish(pigeonVar_Class!.displayPriority) ? nil : NSNumber(value: pigeonVar_Class!.displayPriority!),
+      spokenLabel: pigeonVar_Class!.spokenLabel as NSString?,
     )
   }
   func toSwift() -> PlatformAnnotation {
@@ -1414,6 +1485,8 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
       title: title as String?,
       subtitle: subtitle as String?,
       calloutConsumesTapEvents: calloutConsumesTapEvents,
+      consumeTapEvents: consumeTapEvents,
+      isEnabled: isEnabled,
       alpha: alpha,
       anchorPointX: anchorPointX,
       anchorPointY: anchorPointY,
@@ -1421,6 +1494,9 @@ struct PlatformAnnotation: Hashable, CustomStringConvertible {
       isHidden: isHidden,
       zPriority: zPriority,
       clusteringIdentifier: clusteringIdentifier as String?,
+      collisionMode: collisionMode,
+      displayPriority: MessagesPigeonInternal.isNullish(displayPriority) ? nil : displayPriority!.doubleValue,
+      spokenLabel: spokenLabel as String?,
     )
   }
 }
@@ -2205,6 +2281,7 @@ struct PlatformMapConfiguration: Hashable, CustomStringConvertible {
   var isScrollEnabled: Bool
   var isZoomEnabled: Bool
   var isPitchEnabled: Bool
+  var clusterConsumesTapEvents: Bool
   var selectableMapFeatures: [PlatformMapFeatureOptions]
   var pointOfInterestFilter: PlatformPointOfInterestFilter? = nil
   var cameraZoomRange: PlatformCameraZoomRange? = nil
@@ -2228,11 +2305,12 @@ struct PlatformMapConfiguration: Hashable, CustomStringConvertible {
     let isScrollEnabled = pigeonVar_list[11] as! Bool
     let isZoomEnabled = pigeonVar_list[12] as! Bool
     let isPitchEnabled = pigeonVar_list[13] as! Bool
-    let selectableMapFeatures = pigeonVar_list[14] as! [PlatformMapFeatureOptions]
-    let pointOfInterestFilter: PlatformPointOfInterestFilter? = nilOrValue(pigeonVar_list[15])
-    let cameraZoomRange: PlatformCameraZoomRange? = nilOrValue(pigeonVar_list[16])
-    let cameraBoundary: PlatformCoordinateRegion? = nilOrValue(pigeonVar_list[17])
-    let layoutMargins: PlatformEdgeInsets? = nilOrValue(pigeonVar_list[18])
+    let clusterConsumesTapEvents = pigeonVar_list[14] as! Bool
+    let selectableMapFeatures = pigeonVar_list[15] as! [PlatformMapFeatureOptions]
+    let pointOfInterestFilter: PlatformPointOfInterestFilter? = nilOrValue(pigeonVar_list[16])
+    let cameraZoomRange: PlatformCameraZoomRange? = nilOrValue(pigeonVar_list[17])
+    let cameraBoundary: PlatformCoordinateRegion? = nilOrValue(pigeonVar_list[18])
+    let layoutMargins: PlatformEdgeInsets? = nilOrValue(pigeonVar_list[19])
 
     return PlatformMapConfiguration(
       kind: kind,
@@ -2249,6 +2327,7 @@ struct PlatformMapConfiguration: Hashable, CustomStringConvertible {
       isScrollEnabled: isScrollEnabled,
       isZoomEnabled: isZoomEnabled,
       isPitchEnabled: isPitchEnabled,
+      clusterConsumesTapEvents: clusterConsumesTapEvents,
       selectableMapFeatures: selectableMapFeatures,
       pointOfInterestFilter: pointOfInterestFilter,
       cameraZoomRange: cameraZoomRange,
@@ -2272,6 +2351,7 @@ struct PlatformMapConfiguration: Hashable, CustomStringConvertible {
       isScrollEnabled,
       isZoomEnabled,
       isPitchEnabled,
+      clusterConsumesTapEvents,
       selectableMapFeatures,
       pointOfInterestFilter,
       cameraZoomRange,
@@ -2283,7 +2363,7 @@ struct PlatformMapConfiguration: Hashable, CustomStringConvertible {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.kind, rhs.kind) && MessagesPigeonInternal.deepEquals(lhs.emphasisStyle, rhs.emphasisStyle) && MessagesPigeonInternal.deepEquals(lhs.elevationStyle, rhs.elevationStyle) && MessagesPigeonInternal.deepEquals(lhs.showsTraffic, rhs.showsTraffic) && MessagesPigeonInternal.deepEquals(lhs.showsCompass, rhs.showsCompass) && MessagesPigeonInternal.deepEquals(lhs.showsScale, rhs.showsScale) && MessagesPigeonInternal.deepEquals(lhs.showsUserLocation, rhs.showsUserLocation) && MessagesPigeonInternal.deepEquals(lhs.showsUserTrackingButton, rhs.showsUserTrackingButton) && MessagesPigeonInternal.deepEquals(lhs.userTrackingMode, rhs.userTrackingMode) && MessagesPigeonInternal.deepEquals(lhs.insetsLayoutMarginsFromSafeArea, rhs.insetsLayoutMarginsFromSafeArea) && MessagesPigeonInternal.deepEquals(lhs.isRotateEnabled, rhs.isRotateEnabled) && MessagesPigeonInternal.deepEquals(lhs.isScrollEnabled, rhs.isScrollEnabled) && MessagesPigeonInternal.deepEquals(lhs.isZoomEnabled, rhs.isZoomEnabled) && MessagesPigeonInternal.deepEquals(lhs.isPitchEnabled, rhs.isPitchEnabled) && MessagesPigeonInternal.deepEquals(lhs.selectableMapFeatures, rhs.selectableMapFeatures) && MessagesPigeonInternal.deepEquals(lhs.pointOfInterestFilter, rhs.pointOfInterestFilter) && MessagesPigeonInternal.deepEquals(lhs.cameraZoomRange, rhs.cameraZoomRange) && MessagesPigeonInternal.deepEquals(lhs.cameraBoundary, rhs.cameraBoundary) && MessagesPigeonInternal.deepEquals(lhs.layoutMargins, rhs.layoutMargins)
+    return MessagesPigeonInternal.deepEquals(lhs.kind, rhs.kind) && MessagesPigeonInternal.deepEquals(lhs.emphasisStyle, rhs.emphasisStyle) && MessagesPigeonInternal.deepEquals(lhs.elevationStyle, rhs.elevationStyle) && MessagesPigeonInternal.deepEquals(lhs.showsTraffic, rhs.showsTraffic) && MessagesPigeonInternal.deepEquals(lhs.showsCompass, rhs.showsCompass) && MessagesPigeonInternal.deepEquals(lhs.showsScale, rhs.showsScale) && MessagesPigeonInternal.deepEquals(lhs.showsUserLocation, rhs.showsUserLocation) && MessagesPigeonInternal.deepEquals(lhs.showsUserTrackingButton, rhs.showsUserTrackingButton) && MessagesPigeonInternal.deepEquals(lhs.userTrackingMode, rhs.userTrackingMode) && MessagesPigeonInternal.deepEquals(lhs.insetsLayoutMarginsFromSafeArea, rhs.insetsLayoutMarginsFromSafeArea) && MessagesPigeonInternal.deepEquals(lhs.isRotateEnabled, rhs.isRotateEnabled) && MessagesPigeonInternal.deepEquals(lhs.isScrollEnabled, rhs.isScrollEnabled) && MessagesPigeonInternal.deepEquals(lhs.isZoomEnabled, rhs.isZoomEnabled) && MessagesPigeonInternal.deepEquals(lhs.isPitchEnabled, rhs.isPitchEnabled) && MessagesPigeonInternal.deepEquals(lhs.clusterConsumesTapEvents, rhs.clusterConsumesTapEvents) && MessagesPigeonInternal.deepEquals(lhs.selectableMapFeatures, rhs.selectableMapFeatures) && MessagesPigeonInternal.deepEquals(lhs.pointOfInterestFilter, rhs.pointOfInterestFilter) && MessagesPigeonInternal.deepEquals(lhs.cameraZoomRange, rhs.cameraZoomRange) && MessagesPigeonInternal.deepEquals(lhs.cameraBoundary, rhs.cameraBoundary) && MessagesPigeonInternal.deepEquals(lhs.layoutMargins, rhs.layoutMargins)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -2302,6 +2382,7 @@ struct PlatformMapConfiguration: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: isScrollEnabled, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: isZoomEnabled, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: isPitchEnabled, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: clusterConsumesTapEvents, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: selectableMapFeatures, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: pointOfInterestFilter, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: cameraZoomRange, hasher: &hasher)
@@ -2310,7 +2391,7 @@ struct PlatformMapConfiguration: Hashable, CustomStringConvertible {
   }
 
   public var description: String {
-    return "PlatformMapConfiguration(kind: \(String(describing: kind)), emphasisStyle: \(String(describing: emphasisStyle)), elevationStyle: \(String(describing: elevationStyle)), showsTraffic: \(String(describing: showsTraffic)), showsCompass: \(String(describing: showsCompass)), showsScale: \(String(describing: showsScale)), showsUserLocation: \(String(describing: showsUserLocation)), showsUserTrackingButton: \(String(describing: showsUserTrackingButton)), userTrackingMode: \(String(describing: userTrackingMode)), insetsLayoutMarginsFromSafeArea: \(String(describing: insetsLayoutMarginsFromSafeArea)), isRotateEnabled: \(String(describing: isRotateEnabled)), isScrollEnabled: \(String(describing: isScrollEnabled)), isZoomEnabled: \(String(describing: isZoomEnabled)), isPitchEnabled: \(String(describing: isPitchEnabled)), selectableMapFeatures: \(String(describing: selectableMapFeatures)), pointOfInterestFilter: \(String(describing: pointOfInterestFilter)), cameraZoomRange: \(String(describing: cameraZoomRange)), cameraBoundary: \(String(describing: cameraBoundary)), layoutMargins: \(String(describing: layoutMargins)))"
+    return "PlatformMapConfiguration(kind: \(String(describing: kind)), emphasisStyle: \(String(describing: emphasisStyle)), elevationStyle: \(String(describing: elevationStyle)), showsTraffic: \(String(describing: showsTraffic)), showsCompass: \(String(describing: showsCompass)), showsScale: \(String(describing: showsScale)), showsUserLocation: \(String(describing: showsUserLocation)), showsUserTrackingButton: \(String(describing: showsUserTrackingButton)), userTrackingMode: \(String(describing: userTrackingMode)), insetsLayoutMarginsFromSafeArea: \(String(describing: insetsLayoutMarginsFromSafeArea)), isRotateEnabled: \(String(describing: isRotateEnabled)), isScrollEnabled: \(String(describing: isScrollEnabled)), isZoomEnabled: \(String(describing: isZoomEnabled)), isPitchEnabled: \(String(describing: isPitchEnabled)), clusterConsumesTapEvents: \(String(describing: clusterConsumesTapEvents)), selectableMapFeatures: \(String(describing: selectableMapFeatures)), pointOfInterestFilter: \(String(describing: pointOfInterestFilter)), cameraZoomRange: \(String(describing: cameraZoomRange)), cameraBoundary: \(String(describing: cameraBoundary)), layoutMargins: \(String(describing: layoutMargins)))"
   }
 }
 
@@ -2331,6 +2412,7 @@ struct PlatformMapConfiguration: Hashable, CustomStringConvertible {
     isScrollEnabled: Bool,
     isZoomEnabled: Bool,
     isPitchEnabled: Bool,
+    clusterConsumesTapEvents: Bool,
     selectableMapFeatures: [NSObject],
     pointOfInterestFilter: PlatformPointOfInterestFilterBridge? = nil,
     cameraZoomRange: PlatformCameraZoomRangeBridge? = nil,
@@ -2351,6 +2433,7 @@ struct PlatformMapConfiguration: Hashable, CustomStringConvertible {
     self.isScrollEnabled = isScrollEnabled
     self.isZoomEnabled = isZoomEnabled
     self.isPitchEnabled = isPitchEnabled
+    self.clusterConsumesTapEvents = clusterConsumesTapEvents
     self.selectableMapFeatures = selectableMapFeatures
     self.pointOfInterestFilter = pointOfInterestFilter
     self.cameraZoomRange = cameraZoomRange
@@ -2371,6 +2454,7 @@ struct PlatformMapConfiguration: Hashable, CustomStringConvertible {
   @objc var isScrollEnabled: Bool
   @objc var isZoomEnabled: Bool
   @objc var isPitchEnabled: Bool
+  @objc var clusterConsumesTapEvents: Bool
   @objc var selectableMapFeatures: [NSObject]
   @objc var pointOfInterestFilter: PlatformPointOfInterestFilterBridge? = nil
   @objc var cameraZoomRange: PlatformCameraZoomRangeBridge? = nil
@@ -2397,6 +2481,7 @@ struct PlatformMapConfiguration: Hashable, CustomStringConvertible {
       isScrollEnabled: pigeonVar_Class!.isScrollEnabled,
       isZoomEnabled: pigeonVar_Class!.isZoomEnabled,
       isPitchEnabled: pigeonVar_Class!.isPitchEnabled,
+      clusterConsumesTapEvents: pigeonVar_Class!.clusterConsumesTapEvents,
       selectableMapFeatures: _PigeonFfiCodec.writeValue(value: pigeonVar_Class!.selectableMapFeatures) as! [NSObject],
       pointOfInterestFilter: PlatformPointOfInterestFilterBridge.fromSwift(pigeonVar_Class!.pointOfInterestFilter),
       cameraZoomRange: PlatformCameraZoomRangeBridge.fromSwift(pigeonVar_Class!.cameraZoomRange),
@@ -2420,6 +2505,7 @@ struct PlatformMapConfiguration: Hashable, CustomStringConvertible {
       isScrollEnabled: isScrollEnabled,
       isZoomEnabled: isZoomEnabled,
       isPitchEnabled: isPitchEnabled,
+      clusterConsumesTapEvents: clusterConsumesTapEvents,
       selectableMapFeatures: _PigeonFfiCodec.readValue(value: selectableMapFeatures as NSObject, type: "PlatformMapFeatureOptions") as! [PlatformMapFeatureOptions],
       pointOfInterestFilter: MessagesPigeonInternal.isNullish(pointOfInterestFilter) ? nil : pointOfInterestFilter!.toSwift(),
       cameraZoomRange: MessagesPigeonInternal.isNullish(cameraZoomRange) ? nil : cameraZoomRange!.toSwift(),
@@ -2777,6 +2863,8 @@ private class _PigeonFfiCodec {
         return PlatformMapFeatureOptions.init(rawValue: number.intValue)
       }       else if (type == "PlatformAnnotationIconType") {
         return PlatformAnnotationIconType.init(rawValue: number.intValue)
+      }       else if (type == "PlatformAnnotationViewCollisionMode") {
+        return PlatformAnnotationViewCollisionMode.init(rawValue: number.intValue)
       }       else if (type == "PlatformMapFeatureType") {
         return PlatformMapFeatureType.init(rawValue: number.intValue)
       }
@@ -2862,7 +2950,7 @@ private class _PigeonFfiCodec {
     if let float64Array = value as? [Double] {
       return isObject ? MessagesPigeonTypedData(float64Array) : float64Array as NSArray
     }
-    if (value is Bool || value is Double || value is Int || value is Int64 || value is PlatformMapKind || value is PlatformMapEmphasisStyle || value is PlatformMapElevationStyle || value is PlatformUserTrackingMode || value is PlatformLineCap || value is PlatformLineJoin || value is PlatformPOIMode || value is PlatformOverlayLevel || value is PlatformPointOfInterestCategory || value is PlatformMapFeatureOptions || value is PlatformAnnotationIconType || value is PlatformMapFeatureType) {
+    if (value is Bool || value is Double || value is Int || value is Int64 || value is PlatformMapKind || value is PlatformMapEmphasisStyle || value is PlatformMapElevationStyle || value is PlatformUserTrackingMode || value is PlatformLineCap || value is PlatformLineJoin || value is PlatformPOIMode || value is PlatformOverlayLevel || value is PlatformPointOfInterestCategory || value is PlatformMapFeatureOptions || value is PlatformAnnotationIconType || value is PlatformAnnotationViewCollisionMode || value is PlatformMapFeatureType) {
       if (isObject) {
         return wrapNumber(number: value!)
       }
@@ -2895,6 +2983,8 @@ private class _PigeonFfiCodec {
         return (value as! PlatformMapFeatureOptions).rawValue
       }      else if (value is PlatformAnnotationIconType) {
         return (value as! PlatformAnnotationIconType).rawValue
+      }      else if (value is PlatformAnnotationViewCollisionMode) {
+        return (value as! PlatformAnnotationViewCollisionMode).rawValue
       }      else if (value is PlatformMapFeatureType) {
         return (value as! PlatformMapFeatureType).rawValue
       }
@@ -3328,13 +3418,15 @@ private struct MessagesPigeonInteropWriter {
 
   mutating func writePlatformAnnotation(_ value: PlatformAnnotation) {
     writeByte(MessagesPigeonInteropCodec.typeList)
-    writeSize(13)
+    writeSize(18)
     writeValue(value.id)
     writeValue(value.coordinate)
     writeValue(value.icon)
     writeValue(value.title)
     writeValue(value.subtitle)
     writeValue(value.calloutConsumesTapEvents)
+    writeValue(value.consumeTapEvents)
+    writeValue(value.isEnabled)
     writeValue(value.alpha)
     writeValue(value.anchorPointX)
     writeValue(value.anchorPointY)
@@ -3342,6 +3434,9 @@ private struct MessagesPigeonInteropWriter {
     writeValue(value.isHidden)
     writeValue(value.zPriority)
     writeValue(value.clusteringIdentifier)
+    writeValue(value.collisionMode)
+    writeValue(value.displayPriority)
+    writeValue(value.spokenLabel)
   }
 
   mutating func writePlatformPolyline(_ value: PlatformPolyline) {
@@ -3421,7 +3516,7 @@ private struct MessagesPigeonInteropWriter {
 
   mutating func writePlatformMapConfiguration(_ value: PlatformMapConfiguration) {
     writeByte(MessagesPigeonInteropCodec.typeList)
-    writeSize(19)
+    writeSize(20)
     writeValue(value.kind)
     writeValue(value.emphasisStyle)
     writeValue(value.elevationStyle)
@@ -3436,6 +3531,7 @@ private struct MessagesPigeonInteropWriter {
     writeValue(value.isScrollEnabled)
     writeValue(value.isZoomEnabled)
     writeValue(value.isPitchEnabled)
+    writeValue(value.clusterConsumesTapEvents)
     writeList(value.selectableMapFeatures)
     writeValue(value.pointOfInterestFilter)
     writeValue(value.cameraZoomRange)
@@ -3527,98 +3623,103 @@ private struct MessagesPigeonInteropWriter {
       writeValue(Int64((value as! PlatformAnnotationIconType).rawValue))
       return true
     }
-    if valueType == PlatformMapFeatureType.self {
+    if valueType == PlatformAnnotationViewCollisionMode.self {
       writeByte(140)
+      writeValue(Int64((value as! PlatformAnnotationViewCollisionMode).rawValue))
+      return true
+    }
+    if valueType == PlatformMapFeatureType.self {
+      writeByte(141)
       writeValue(Int64((value as! PlatformMapFeatureType).rawValue))
       return true
     }
     if valueType == PlatformCoordinate.self {
-      writeByte(141)
+      writeByte(142)
       writePlatformCoordinate((value as! PlatformCoordinate))
       return true
     }
     if valueType == PlatformCoordinateSpan.self {
-      writeByte(142)
+      writeByte(143)
       writePlatformCoordinateSpan((value as! PlatformCoordinateSpan))
       return true
     }
     if valueType == PlatformCoordinateRegion.self {
-      writeByte(143)
+      writeByte(144)
       writePlatformCoordinateRegion((value as! PlatformCoordinateRegion))
       return true
     }
     if valueType == PlatformMapCamera.self {
-      writeByte(144)
+      writeByte(145)
       writePlatformMapCamera((value as! PlatformMapCamera))
       return true
     }
     if valueType == PlatformPoint.self {
-      writeByte(145)
+      writeByte(146)
       writePlatformPoint((value as! PlatformPoint))
       return true
     }
     if valueType == PlatformEdgeInsets.self {
-      writeByte(146)
+      writeByte(147)
       writePlatformEdgeInsets((value as! PlatformEdgeInsets))
       return true
     }
     if valueType == PlatformAnnotationIcon.self {
-      writeByte(147)
+      writeByte(148)
       writePlatformAnnotationIcon((value as! PlatformAnnotationIcon))
       return true
     }
     if valueType == PlatformAnnotation.self {
-      writeByte(148)
+      writeByte(149)
       writePlatformAnnotation((value as! PlatformAnnotation))
       return true
     }
     if valueType == PlatformPolyline.self {
-      writeByte(149)
+      writeByte(150)
       writePlatformPolyline((value as! PlatformPolyline))
       return true
     }
     if valueType == PlatformPolygon.self {
-      writeByte(150)
+      writeByte(151)
       writePlatformPolygon((value as! PlatformPolygon))
       return true
     }
     if valueType == PlatformCircle.self {
-      writeByte(151)
+      writeByte(152)
       writePlatformCircle((value as! PlatformCircle))
       return true
     }
     if valueType == PlatformTileOverlay.self {
-      writeByte(152)
+      writeByte(153)
       writePlatformTileOverlay((value as! PlatformTileOverlay))
       return true
     }
     if valueType == PlatformPointOfInterestFilter.self {
-      writeByte(153)
+      writeByte(154)
       writePlatformPointOfInterestFilter((value as! PlatformPointOfInterestFilter))
       return true
     }
     if valueType == PlatformCameraZoomRange.self {
-      writeByte(154)
+      writeByte(155)
       writePlatformCameraZoomRange((value as! PlatformCameraZoomRange))
       return true
     }
     if valueType == PlatformMapConfiguration.self {
-      writeByte(155)
+      writeByte(156)
       writePlatformMapConfiguration((value as! PlatformMapConfiguration))
       return true
     }
     if valueType == PlatformSnapshotOptions.self {
-      writeByte(156)
+      writeByte(157)
       writePlatformSnapshotOptions((value as! PlatformSnapshotOptions))
       return true
     }
     if valueType == PlatformMapViewCreationParams.self {
-      writeByte(157)
+      writeByte(158)
       writePlatformMapViewCreationParams((value as! PlatformMapViewCreationParams))
       return true
     }
     if valueType == PlatformMapFeature.self {
-      writeByte(158)
+      writeByte(159)
       writePlatformMapFeature((value as! PlatformMapFeature))
       return true
     }
@@ -3681,98 +3782,103 @@ private struct MessagesPigeonInteropWriter {
       writeValue(Int64(value.rawValue))
       return true
     }
-    if let value = value as? PlatformMapFeatureType {
+    if let value = value as? PlatformAnnotationViewCollisionMode {
       writeByte(140)
       writeValue(Int64(value.rawValue))
       return true
     }
-    if let value = value as? PlatformCoordinate {
+    if let value = value as? PlatformMapFeatureType {
       writeByte(141)
+      writeValue(Int64(value.rawValue))
+      return true
+    }
+    if let value = value as? PlatformCoordinate {
+      writeByte(142)
       writePlatformCoordinate(value)
       return true
     }
     if let value = value as? PlatformCoordinateSpan {
-      writeByte(142)
+      writeByte(143)
       writePlatformCoordinateSpan(value)
       return true
     }
     if let value = value as? PlatformCoordinateRegion {
-      writeByte(143)
+      writeByte(144)
       writePlatformCoordinateRegion(value)
       return true
     }
     if let value = value as? PlatformMapCamera {
-      writeByte(144)
+      writeByte(145)
       writePlatformMapCamera(value)
       return true
     }
     if let value = value as? PlatformPoint {
-      writeByte(145)
+      writeByte(146)
       writePlatformPoint(value)
       return true
     }
     if let value = value as? PlatformEdgeInsets {
-      writeByte(146)
+      writeByte(147)
       writePlatformEdgeInsets(value)
       return true
     }
     if let value = value as? PlatformAnnotationIcon {
-      writeByte(147)
+      writeByte(148)
       writePlatformAnnotationIcon(value)
       return true
     }
     if let value = value as? PlatformAnnotation {
-      writeByte(148)
+      writeByte(149)
       writePlatformAnnotation(value)
       return true
     }
     if let value = value as? PlatformPolyline {
-      writeByte(149)
+      writeByte(150)
       writePlatformPolyline(value)
       return true
     }
     if let value = value as? PlatformPolygon {
-      writeByte(150)
+      writeByte(151)
       writePlatformPolygon(value)
       return true
     }
     if let value = value as? PlatformCircle {
-      writeByte(151)
+      writeByte(152)
       writePlatformCircle(value)
       return true
     }
     if let value = value as? PlatformTileOverlay {
-      writeByte(152)
+      writeByte(153)
       writePlatformTileOverlay(value)
       return true
     }
     if let value = value as? PlatformPointOfInterestFilter {
-      writeByte(153)
+      writeByte(154)
       writePlatformPointOfInterestFilter(value)
       return true
     }
     if let value = value as? PlatformCameraZoomRange {
-      writeByte(154)
+      writeByte(155)
       writePlatformCameraZoomRange(value)
       return true
     }
     if let value = value as? PlatformMapConfiguration {
-      writeByte(155)
+      writeByte(156)
       writePlatformMapConfiguration(value)
       return true
     }
     if let value = value as? PlatformSnapshotOptions {
-      writeByte(156)
+      writeByte(157)
       writePlatformSnapshotOptions(value)
       return true
     }
     if let value = value as? PlatformMapViewCreationParams {
-      writeByte(157)
+      writeByte(158)
       writePlatformMapViewCreationParams(value)
       return true
     }
     if let value = value as? PlatformMapFeature {
-      writeByte(158)
+      writeByte(159)
       writePlatformMapFeature(value)
       return true
     }
@@ -4072,13 +4178,18 @@ private struct MessagesPigeonInteropReader {
       title: read(String?.self),
       subtitle: read(String?.self),
       calloutConsumesTapEvents: read(Bool.self),
+      consumeTapEvents: read(Bool.self),
+      isEnabled: read(Bool.self),
       alpha: read(Double.self),
       anchorPointX: read(Double.self),
       anchorPointY: read(Double.self),
       isDraggable: read(Bool.self),
       isHidden: read(Bool.self),
       zPriority: read(Double.self),
-      clusteringIdentifier: read(String?.self)
+      clusteringIdentifier: read(String?.self),
+      collisionMode: read(PlatformAnnotationViewCollisionMode.self),
+      displayPriority: read(Double?.self),
+      spokenLabel: read(String?.self)
     )
   }
 
@@ -4180,6 +4291,7 @@ private struct MessagesPigeonInteropReader {
       isScrollEnabled: read(Bool.self),
       isZoomEnabled: read(Bool.self),
       isPitchEnabled: read(Bool.self),
+      clusterConsumesTapEvents: read(Bool.self),
       selectableMapFeatures: read([PlatformMapFeatureOptions].self),
       pointOfInterestFilter: read(PlatformPointOfInterestFilter?.self),
       cameraZoomRange: read(PlatformCameraZoomRange?.self),
@@ -4256,42 +4368,45 @@ private struct MessagesPigeonInteropReader {
       return PlatformAnnotationIconType(rawValue: Int(raw))
     case 140:
       guard let raw = readValue() as? Int64 else { return nil }
-      return PlatformMapFeatureType(rawValue: Int(raw))
+      return PlatformAnnotationViewCollisionMode(rawValue: Int(raw))
     case 141:
-      return readPlatformCoordinate()
+      guard let raw = readValue() as? Int64 else { return nil }
+      return PlatformMapFeatureType(rawValue: Int(raw))
     case 142:
-      return readPlatformCoordinateSpan()
+      return readPlatformCoordinate()
     case 143:
-      return readPlatformCoordinateRegion()
+      return readPlatformCoordinateSpan()
     case 144:
-      return readPlatformMapCamera()
+      return readPlatformCoordinateRegion()
     case 145:
-      return readPlatformPoint()
+      return readPlatformMapCamera()
     case 146:
-      return readPlatformEdgeInsets()
+      return readPlatformPoint()
     case 147:
-      return readPlatformAnnotationIcon()
+      return readPlatformEdgeInsets()
     case 148:
-      return readPlatformAnnotation()
+      return readPlatformAnnotationIcon()
     case 149:
-      return readPlatformPolyline()
+      return readPlatformAnnotation()
     case 150:
-      return readPlatformPolygon()
+      return readPlatformPolyline()
     case 151:
-      return readPlatformCircle()
+      return readPlatformPolygon()
     case 152:
-      return readPlatformTileOverlay()
+      return readPlatformCircle()
     case 153:
-      return readPlatformPointOfInterestFilter()
+      return readPlatformTileOverlay()
     case 154:
-      return readPlatformCameraZoomRange()
+      return readPlatformPointOfInterestFilter()
     case 155:
-      return readPlatformMapConfiguration()
+      return readPlatformCameraZoomRange()
     case 156:
-      return readPlatformSnapshotOptions()
+      return readPlatformMapConfiguration()
     case 157:
-      return readPlatformMapViewCreationParams()
+      return readPlatformSnapshotOptions()
     case 158:
+      return readPlatformMapViewCreationParams()
+    case 159:
       return readPlatformMapFeature()
     default:
       preconditionFailure("Unsupported type: \(type)")
@@ -4380,8 +4495,10 @@ protocol MapKitHostApi: AnyObject {
   func initialize(params: PlatformMapViewCreationParams) throws
   /// `MKMapView.setCamera(_:animated:)`.
   func setCamera(camera: PlatformMapCamera, animated: Bool) throws
-  /// `MKMapView.setRegion(_:animated:)`.
-  func setRegion(region: PlatformCoordinateRegion, animated: Bool) throws
+  /// `MKMapView.setRegion(_:animated:)`, or
+  /// `MKMapView.setVisibleMapRect(_:edgePadding:animated:)` when an edge of
+  /// [edgePadding] isn't zero. Throws: `invalid-argument`.
+  func setRegion(region: PlatformCoordinateRegion, edgePadding: PlatformEdgeInsets, animated: Bool) throws
   /// `MKMapView.setCenter(_:animated:)`.
   func setCenter(coordinate: PlatformCoordinate, animated: Bool) throws
   /// `MKMapView.camera`; null before the first layout.
@@ -4587,7 +4704,9 @@ protocol MapKitHostApi: AnyObject {
     }
     return
   }
-  /// `MKMapView.setRegion(_:animated:)`.
+  /// `MKMapView.setRegion(_:animated:)`, or
+  /// `MKMapView.setVisibleMapRect(_:edgePadding:animated:)` when an edge of
+  /// [edgePadding] isn't zero. Throws: `invalid-argument`.
   // swift-format-ignore: AlwaysUseLowerCamelCase
   @objc func setRegion(animated animatedArg: Bool, pigeonVar_args: NSData, wrappedError: MapKitHostError) {
     do {
@@ -4595,7 +4714,8 @@ protocol MapKitHostApi: AnyObject {
       var reader = MessagesPigeonInteropReader(pigeonVar_args)
       reader.readListHeader()
       let regionArg = reader.read(PlatformCoordinateRegion.self)
-      try activeApi.setRegion(region: regionArg, animated: animatedArg)
+      let edgePaddingArg = reader.read(PlatformEdgeInsets.self)
+      try activeApi.setRegion(region: regionArg, edgePadding: edgePaddingArg, animated: animatedArg)
       return
     } catch let error as MapKitHostError {
       wrappedError.code = error.code
@@ -4985,6 +5105,12 @@ protocol MapKitHostApi: AnyObject {
   @objc func onAnnotationSelect(annotationId annotationIdArg: NSString, error: MapKitHostError)
   /// `MKMapViewDelegate.mapView(_:didDeselect:)` for a Flutter annotation.
   @objc func onAnnotationDeselect(annotationId annotationIdArg: NSString, error: MapKitHostError)
+  /// A tap on an annotation whose `consumeTapEvents` is set.
+  @objc func onAnnotationTap(annotationId annotationIdArg: NSString, error: MapKitHostError)
+  /// A tap on a cluster while `clusterConsumesTapEvents` is set: the ids of its
+  /// members, in no particular order.
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  @objc func onClusterTap(pigeonVar_args: NSData, error: MapKitHostError)
   /// A selected `MKMapFeatureAnnotation` (iOS).
   // swift-format-ignore: AlwaysUseLowerCamelCase
   @objc func onMapFeatureSelected(pigeonVar_args: NSData, error: MapKitHostError)
@@ -5145,6 +5271,25 @@ class MapKitFlutterApi {
   func onAnnotationDeselect(annotationId annotationIdArg: String) throws {
     let error = MapKitHostError()
     api.onAnnotationDeselect(annotationId: annotationIdArg as NSString, error: error)
+    if (error.code != nil) {
+      throw error
+    }
+  }
+
+  /// A tap on an annotation whose `consumeTapEvents` is set.
+  func onAnnotationTap(annotationId annotationIdArg: String) throws {
+    let error = MapKitHostError()
+    api.onAnnotationTap(annotationId: annotationIdArg as NSString, error: error)
+    if (error.code != nil) {
+      throw error
+    }
+  }
+
+  /// A tap on a cluster while `clusterConsumesTapEvents` is set: the ids of its
+  /// members, in no particular order.
+  func onClusterTap(annotationIds annotationIdsArg: [String]) throws {
+    let error = MapKitHostError()
+    api.onClusterTap(pigeonVar_args: MessagesPigeonInteropCodec.encode { $0.writeByte(MessagesPigeonInteropCodec.typeList); $0.writeSize(1); $0.writeList(annotationIdsArg) }, error: error)
     if (error.code != nil) {
       throw error
     }

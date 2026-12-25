@@ -1,5 +1,6 @@
 import 'dart:math' show max, pow;
 
+import 'package:flutter/painting.dart' show EdgeInsets;
 import 'package:mapkit_flutter/src/_internal/validate.dart';
 import 'package:mapkit_flutter/src/cl_location_coordinate_2d.dart';
 import 'package:mapkit_flutter/src/mk_coordinate_region.dart';
@@ -75,19 +76,23 @@ extension CameraConveniences on MKMapViewController {
 
   /// Move the camera so all [coordinates] are visible.
   ///
-  /// [padding] adds that fraction of the span on each side; [minimumSpan]
-  /// (degrees) keeps a single coordinate or a tight cluster from zooming
-  /// fully in.
+  /// [padding] adds that fraction of the span on each side, and [edgePadding]
+  /// keeps that many points of screen free at each edge, for example above a
+  /// sheet; they add up. [minimumSpan] (degrees) keeps a single coordinate or
+  /// a tight cluster from zooming fully in.
   ///
   /// google_maps_flutter dialect (`CameraUpdate.newLatLngBounds`); canonical:
   /// `setRegion(MKCoordinateRegion.containing(coordinates))`. Throws
   /// [ArgumentError] when [coordinates] is empty (nothing to fit),
-  /// [padding] / [minimumSpan] is negative or non-finite, or they widen a span
-  /// past what `MKCoordinateSpan` allows (180° latitude, 360° longitude).
+  /// [padding], [minimumSpan] or an edge of [edgePadding] is negative or
+  /// non-finite, or the first two widen a span past what `MKCoordinateSpan`
+  /// allows (180° latitude, 360° longitude). An [edgePadding] that leaves no
+  /// room in the map fails like in [MKMapViewController.setRegion].
   Future<void> fitCoordinates(
     Iterable<CLLocationCoordinate2D> coordinates, {
     bool animated = true,
     double padding = 0,
+    EdgeInsets edgePadding = .zero,
     double minimumSpan = 0.005,
   }) async {
     checkNonNegative(padding, 'padding');
@@ -109,6 +114,7 @@ extension CameraConveniences on MKMapViewController {
           longitudeDelta: fit(region.span.longitudeDelta),
         ),
       ),
+      edgePadding: edgePadding,
       animated: animated,
     );
   }

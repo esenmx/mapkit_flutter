@@ -102,6 +102,60 @@ void main() {
       });
     }
 
+    final tappable = MKPointAnnotation(
+      id: const .new('t'),
+      coordinate: applePark,
+      accessibilityLabel: 'label',
+      displayPriority: 600,
+      collisionMode: .circle,
+      consumeTapEvents: true,
+      onTap: tap,
+    );
+
+    for (final c in <_Case<MKPointAnnotation>>[
+      (
+        name: 'accessibilityLabel',
+        read: (a) => a.accessibilityLabel,
+        clear: (a) => a.copyWith(accessibilityLabel: null),
+        set: (a) => a.copyWith(accessibilityLabel: 'next'),
+        next: 'next',
+      ),
+      (
+        name: 'displayPriority',
+        read: (a) => a.displayPriority,
+        clear: (a) => a.copyWith(displayPriority: null),
+        set: (a) => a.copyWith(displayPriority: 1000),
+        next: 1000.0,
+      ),
+      (
+        name: 'onTap',
+        read: (a) => a.onTap,
+        clear: (a) => a.copyWith(onTap: null),
+        set: (a) => a.copyWith(onTap: nextTap),
+        next: nextTap,
+      ),
+    ]) {
+      test('${c.name}: omitted keeps, null clears, a value sets', () {
+        check(c.read(tappable)).isNotNull();
+        check(c.read(tappable.copyWith())).equals(c.read(tappable));
+        check(c.read(c.clear(tappable))).isNull;
+        check(c.read(c.set(tappable))).equals(c.next);
+      });
+    }
+
+    test('collisionMode: omitted keeps, automatic resets', () {
+      check(tappable.copyWith().collisionMode).equals(.circle);
+      check(tappable.copyWith(collisionMode: .automatic).collisionMode)
+          .equals(.automatic);
+    });
+
+    for (final value in <double>[.nan, -double.maxFinite, -1]) {
+      test('a displayPriority of $value is rejected, not taken as omitted', () {
+        check(() => tappable.copyWith(displayPriority: value))
+            .throws<ArgumentError>();
+      });
+    }
+
     test('an untyped closure literal keeps its parameter type', () {
       CLLocationCoordinate2D? last;
       full.copyWith(onDragEnd: (c) => last = c).onDragEnd?.call(infiniteLoop);

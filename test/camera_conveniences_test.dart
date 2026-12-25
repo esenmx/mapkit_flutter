@@ -100,7 +100,7 @@ void main() {
         .new(latitude: 30, longitude: 40),
       ], animated: false);
       harness.expectCalls(['setRegion']);
-      final (region, _) = harness.expectSetRegion();
+      final (region, _, _) = harness.expectSetRegion();
       check(region.center.latitude).equals(20);
       check(region.span.longitudeDelta).equals(20);
     });
@@ -112,11 +112,23 @@ void main() {
         animated: false,
         padding: 0.1,
       );
-      final (region, _) = harness.expectSetRegion();
+      final (region, _, _) = harness.expectSetRegion();
       check(region.center.latitude).equals(20);
       check(region.center.longitude).equals(30);
       check(region.span.latitudeDelta).isCloseTo(24, 1e-9);
       check(region.span.longitudeDelta).isCloseTo(24, 1e-9);
+    });
+
+    test('edgePadding reaches the wire and leaves the span alone', () async {
+      final harness = buildHarness();
+      await harness.controller.fitCoordinates([
+        .new(latitude: 10, longitude: 20),
+        .new(latitude: 30, longitude: 40),
+      ], edgePadding: const .only(bottom: 300));
+      final (region, edgePadding, _) = harness.expectSetRegion();
+      check(region.span.latitudeDelta).equals(20);
+      check(edgePadding.bottom).equals(300);
+      check(edgePadding.top).equals(0);
     });
 
     test('frames a single coordinate at the minimum span', () async {
@@ -124,7 +136,7 @@ void main() {
       await harness.controller.fitCoordinates([
         .new(latitude: 10, longitude: 20),
       ], animated: false);
-      final (region, _) = harness.expectSetRegion();
+      final (region, _, _) = harness.expectSetRegion();
       check(region.span.latitudeDelta).equals(0.005);
       check(region.span.longitudeDelta).equals(0.005);
     });
@@ -149,7 +161,7 @@ void main() {
         .new(latitude: -45, longitude: -90),
         .new(latitude: 45, longitude: 90),
       ], padding: 0.5);
-      final (region, _) = harness.expectSetRegion();
+      final (region, _, _) = harness.expectSetRegion();
       check(region.span.latitudeDelta).equals(180);
       check(region.span.longitudeDelta).equals(360);
     });
@@ -171,6 +183,16 @@ void main() {
         await check(
           harness.controller.fitCoordinates([applePark], minimumSpan: -1),
         ).throws<ArgumentError>();
+      });
+
+      test('fitCoordinates rejects a negative edgePadding', () async {
+        final harness = buildHarness();
+        await check(
+          harness.controller.fitCoordinates([
+            applePark,
+          ], edgePadding: const .only(top: -1)),
+        ).throws<ArgumentError>();
+        harness.expectCalls([]);
       });
 
       test('camera helpers before layout throw a StateError', () async {

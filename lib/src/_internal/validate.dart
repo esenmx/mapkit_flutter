@@ -1,3 +1,4 @@
+import 'package:flutter/painting.dart' show EdgeInsets;
 import 'package:meta/meta.dart';
 
 /// Throws [ArgumentError] unless [value] is finite.
@@ -32,7 +33,16 @@ void checkPositive(double value, String name) {
   }
 }
 
-/// Throws [ArgumentError] when [onTap] is set on an overlay that does not
+/// Throws [ArgumentError] unless every edge of [insets] is finite and `>= 0`.
+@internal
+void checkInsets(EdgeInsets insets, String name) {
+  checkNonNegative(insets.top, '$name.top');
+  checkNonNegative(insets.left, '$name.left');
+  checkNonNegative(insets.bottom, '$name.bottom');
+  checkNonNegative(insets.right, '$name.right');
+}
+
+/// Throws [ArgumentError] when [onTap] is set on an object that does not
 /// capture taps — the callback could never fire.
 @internal
 void checkTapCallback(Object? onTap, {required bool consumeTapEvents}) {

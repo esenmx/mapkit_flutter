@@ -70,6 +70,7 @@ Future<void> main(List<String> args) async {
     'PlatformPointOfInterestCategory',
     'PlatformMapFeatureOptions',
     'PlatformAnnotationIconType',
+    'PlatformAnnotationViewCollisionMode',
     'PlatformMapFeatureType',
     'MessagesPigeonInternalNumberType',
   };

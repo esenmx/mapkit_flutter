@@ -27,6 +27,10 @@ public class MapKitViewHost: NSObject, @preconcurrency MapKitHostApi {
     private let weakHostApi: WeakMapKitHostApi
     var currentlySelectedAnnotation: String?
     var suppressSelectionCallbacksForAnnotationId: String?
+    /// Ids `selectAnnotation` is selecting; their `didSelect` is not a tap.
+    var programmaticSelections: Set<String> = []
+    /// Ids whose tap-made selection was undone; their `didDeselect` stays silent.
+    var revertedSelections: Set<String> = []
     var tileOverlays: [String: FlutterTileOverlay] = [:]
     var annotationsById: [String: FlutterAnnotation] = [:]
     var polylinesById: [String: any FlutterOverlay] = [:]
@@ -63,6 +67,11 @@ public class MapKitViewHost: NSObject, @preconcurrency MapKitHostApi {
         weakHostApi.host = self
         self.mapView.delegate = self
         self.mapView.flutterApi = self.flutterApi
+        #if os(iOS)
+        self.mapView.addGestureRecognizer(AnnotationTapGestureRecognizer(host: self))
+        #elseif os(macOS)
+        self.mapView.addGestureRecognizer(AnnotationClickGestureRecognizer(host: self))
+        #endif
         MapKitHostApiSetup.register(api: weakHostApi, registrar: registrar, name: suffix)
     }
 
@@ -81,7 +90,7 @@ public class MapKitViewHost: NSObject, @preconcurrency MapKitHostApi {
         let annotations = try params.annotations.map(FlutterAnnotation.init(fromPlatform:))
         try self.mapView.apply(configuration: params.configuration)
         if let camera = params.initialCamera {
-            self.mapView.move(.camera(camera.mkCamera), animated: false)
+            try self.mapView.move(.camera(camera.mkCamera), animated: false)
         }
         self.annotationsToAdd(annotations)
         self.applyOverlayUpdate(
@@ -102,15 +111,17 @@ public class MapKitViewHost: NSObject, @preconcurrency MapKitHostApi {
     }
 
     func setCamera(camera: PlatformMapCamera, animated: Bool) throws {
-        self.mapView.move(.camera(camera.mkCamera), animated: animated)
+        try self.mapView.move(.camera(camera.mkCamera), animated: animated)
     }
 
-    func setRegion(region: PlatformCoordinateRegion, animated: Bool) throws {
-        self.mapView.move(.region(region.mkRegion), animated: animated)
+    func setRegion(region: PlatformCoordinateRegion, edgePadding: PlatformEdgeInsets, animated: Bool) throws {
+        let move: FlutterMapView.CameraMove = edgePadding.isZero
+            ? .region(region.mkRegion) : .paddedRect(region.mapRect, edgePadding.insets)
+        try self.mapView.move(move, animated: animated)
     }
 
     func setCenter(coordinate: PlatformCoordinate, animated: Bool) throws {
-        self.mapView.move(.center(coordinate.clCoordinate), animated: animated)
+        try self.mapView.move(.center(coordinate.clCoordinate), animated: animated)
     }
 
     func getCamera() throws -> PlatformMapCamera? {
@@ -324,6 +335,8 @@ public class MapKitViewHost: NSObject, @preconcurrency MapKitHostApi {
         tileOverlays.removeAll()
         currentlySelectedAnnotation = nil
         suppressSelectionCallbacksForAnnotationId = nil
+        programmaticSelections.removeAll()
+        revertedSelections.removeAll()
         let failCalls = failPendingCalls.values
         failPendingCalls = [:]
         failCalls.forEach { $0() }

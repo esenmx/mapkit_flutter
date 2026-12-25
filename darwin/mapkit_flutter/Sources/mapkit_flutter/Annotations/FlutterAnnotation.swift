@@ -13,6 +13,8 @@ class FlutterAnnotation: NSObject, MKAnnotation, @unchecked Sendable {
     @objc dynamic var title: String?
     @objc dynamic var subtitle: String?
     var calloutConsumesTapEvents: Bool
+    var consumeTapEvents: Bool
+    var isEnabled: Bool
     var alpha: Double
     var anchorPoint: CGPoint
     var isDraggable: Bool
@@ -20,6 +22,9 @@ class FlutterAnnotation: NSObject, MKAnnotation, @unchecked Sendable {
     var zPriority: Double
     var icon: AnnotationIcon
     var clusteringIdentifier: String?
+    var collisionMode: PlatformAnnotationViewCollisionMode
+    var displayPriority: Double?
+    var spokenLabel: String?
 
     init(fromPlatform annotation: PlatformAnnotation) throws {
         self.coordinate = annotation.coordinate.clCoordinate
@@ -27,6 +32,8 @@ class FlutterAnnotation: NSObject, MKAnnotation, @unchecked Sendable {
         self.title = annotation.title
         self.subtitle = annotation.subtitle
         self.calloutConsumesTapEvents = annotation.calloutConsumesTapEvents
+        self.consumeTapEvents = annotation.consumeTapEvents
+        self.isEnabled = annotation.isEnabled
         self.isHidden = annotation.isHidden
         self.isDraggable = annotation.isDraggable
         self.zPriority = annotation.zPriority
@@ -34,6 +41,9 @@ class FlutterAnnotation: NSObject, MKAnnotation, @unchecked Sendable {
         self.anchorPoint = CGPoint(x: annotation.anchorPointX, y: annotation.anchorPointY)
         self.icon = try AnnotationIcon(fromPlatform: annotation.icon)
         self.clusteringIdentifier = annotation.clusteringIdentifier
+        self.collisionMode = annotation.collisionMode
+        self.displayPriority = annotation.displayPriority
+        self.spokenLabel = annotation.spokenLabel
         super.init()
     }
 
@@ -51,9 +61,14 @@ class FlutterAnnotation: NSObject, MKAnnotation, @unchecked Sendable {
             && coordinate.latitude == other.coordinate.latitude
             && coordinate.longitude == other.coordinate.longitude
             && calloutConsumesTapEvents == other.calloutConsumesTapEvents
+            && consumeTapEvents == other.consumeTapEvents
+            && isEnabled == other.isEnabled
             && anchorPoint == other.anchorPoint
             && zPriority == other.zPriority
             && clusteringIdentifier == other.clusteringIdentifier
+            && collisionMode == other.collisionMode
+            && displayPriority == other.displayPriority
+            && spokenLabel == other.spokenLabel
     }
 
     override var hash: Int {

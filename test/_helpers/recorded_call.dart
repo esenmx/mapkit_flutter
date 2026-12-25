@@ -9,7 +9,11 @@ typedef RecordedCall = ({String name, Object? args});
 
 typedef CameraCall = (PlatformMapCamera camera, bool animated);
 typedef CoordinateCall = (PlatformCoordinate coordinate, bool animated);
-typedef RegionCall = (PlatformCoordinateRegion region, bool animated);
+typedef RegionCall = (
+  PlatformCoordinateRegion region,
+  PlatformEdgeInsets edgePadding,
+  bool animated,
+);
 typedef AnnotationUpdate = (
   List<PlatformAnnotation> toAdd,
   List<PlatformAnnotation> toChange,

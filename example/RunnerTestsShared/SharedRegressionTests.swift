@@ -44,6 +44,14 @@ private final class WeakFlutterApiBridge: NSObject, MapKitFlutterApiBridge {
     func onAnnotationDeselect(annotationId annotationIdArg: NSString, error: MapKitHostError) {
         target?.record("onAnnotationDeselect", [annotationIdArg as String], error: error)
     }
+    func onAnnotationTap(annotationId annotationIdArg: NSString, error: MapKitHostError) {
+        target?.record("onAnnotationTap", [annotationIdArg as String], error: error)
+    }
+    func onClusterTap(pigeonVar_args: NSData, error: MapKitHostError) {
+        // The buffer is Flutter's standard message format; pigeon's own codec is private.
+        let args = FlutterStandardMessageCodec.sharedInstance().decode(pigeonVar_args as Data) as? [Any]
+        target?.record("onClusterTap", [args?.first as? [String]], error: error)
+    }
     func onMapFeatureSelected(pigeonVar_args: NSData, error: MapKitHostError) {
         target?.record("onMapFeatureSelected", error: error)
     }
@@ -187,24 +195,57 @@ private extension MKMapView {
     #endif
 }
 
+/// A real PNG (MapKit must decode it), `width`×`height` points at ratio 1.
+func pngIcon(width: Int = 20, height: Int = 40) -> PlatformAnnotationIcon {
+    let context = CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+    context.fill([CGRect(x: 0, y: 0, width: width, height: height)])
+    let png = NSMutableData()
+    let destination = CGImageDestinationCreateWithData(png, "public.png" as CFString, 1, nil)!
+    CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+    CGImageDestinationFinalize(destination)
+    return PlatformAnnotationIcon(type: .image, imageBytes: [UInt8](png as Data), imagePixelRatio: 1)
+}
+
+let noPadding = PlatformEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
+
 func titledAnnotation(
-    _ id: String, title: String?, subtitle: String? = nil, callout: Bool = false,
-    icon: PlatformAnnotationIcon = PlatformAnnotationIcon(type: .marker)
+    _ id: String, title: String? = nil, subtitle: String? = nil, callout: Bool = false,
+    icon: PlatformAnnotationIcon = PlatformAnnotationIcon(type: .marker), latitude: Double = 0, longitude: Double = 0,
+    consumesTaps: Bool = false, enabled: Bool = true, draggable: Bool = false, alpha: Double = 1,
+    zPriority: Double = 500, cluster: String? = nil, collisionMode: PlatformAnnotationViewCollisionMode = .automatic,
+    displayPriority: Double? = nil, label: String? = nil
 ) -> PlatformAnnotation {
     PlatformAnnotation(
         id: id,
-        coordinate: PlatformCoordinate(latitude: 0, longitude: 0),
+        coordinate: PlatformCoordinate(latitude: latitude, longitude: longitude),
         icon: icon,
         title: title,
         subtitle: subtitle,
         calloutConsumesTapEvents: callout,
-        alpha: 1,
+        consumeTapEvents: consumesTaps,
+        isEnabled: enabled,
+        alpha: alpha,
         anchorPointX: 0.5,
         anchorPointY: 1,
-        isDraggable: false,
+        isDraggable: draggable,
         isHidden: false,
-        zPriority: 500
+        zPriority: zPriority,
+        clusteringIdentifier: cluster,
+        collisionMode: collisionMode,
+        displayPriority: displayPriority,
+        spokenLabel: label
     )
+}
+
+func mapConfiguration(clustersConsumeTaps: Bool = false) -> PlatformMapConfiguration {
+    PlatformMapConfiguration(
+        kind: .standard, emphasisStyle: .standard, elevationStyle: .flat, showsTraffic: false, showsCompass: true,
+        showsScale: false, showsUserLocation: false, showsUserTrackingButton: false, userTrackingMode: .none,
+        insetsLayoutMarginsFromSafeArea: true, isRotateEnabled: true, isScrollEnabled: true, isZoomEnabled: true,
+        isPitchEnabled: true, clusterConsumesTapEvents: clustersConsumeTaps, selectableMapFeatures: [])
 }
 
 /// How long a test waits for `takeSnapshot`. A harness bound, not a claim: almost
@@ -489,6 +530,441 @@ final class AnnotationUpdateTests: XCTestCase {
             toAdd: [], toChange: [titledAnnotation("a", title: "B", subtitle: "T")], idsToRemove: [])
 
         wait(for: [title, subtitle], timeout: 1)
+    }
+}
+
+@MainActor
+final class EdgePaddingTests: XCTestCase {
+    private let padding = PlatformEdgeInsets(top: 100, left: 20, bottom: 300, right: 40)
+    private let region = PlatformCoordinateRegion(
+        center: PlatformCoordinate(latitude: 40, longitude: 20),
+        span: PlatformCoordinateSpan(latitudeDelta: 0.1, longitudeDelta: 0.1))
+
+    private func layOut(_ host: MapKitViewHost, width: CGFloat = 400, height: CGFloat = 800) {
+        host.mapView.frame = CGRect(x: 0, y: 0, width: width, height: height)
+        #if os(iOS)
+        host.mapView.layoutIfNeeded()
+        #elseif os(macOS)
+        host.mapView.needsLayout = true
+        host.mapView.layoutSubtreeIfNeeded()
+        #endif
+    }
+
+    private func host(laidOut: Bool = true) -> MapKitViewHost {
+        let host = MapKitViewHost(registrar: NoopMessenger(), id: 0)
+        if laidOut { layOut(host) }
+        return host
+    }
+
+    /// `latitude`, `longitude` in points from the map's top left corner.
+    private func point(_ map: MKMapView, _ latitude: Double, _ longitude: Double) -> CGPoint {
+        let p = map.convert(CLLocationCoordinate2D(latitude: latitude, longitude: longitude), toPointTo: map)
+        return CGPoint(x: p.x, y: map.isFlippedForTests ? p.y : map.bounds.height - p.y)
+    }
+
+    /// The part of the map `padding` leaves, inside `layoutMargins` on iOS.
+    private func free(_ map: MKMapView) -> CGRect {
+        var area = CGRect(
+            x: padding.left, y: padding.top,
+            width: map.bounds.width - padding.left - padding.right,
+            height: map.bounds.height - padding.top - padding.bottom)
+        #if os(iOS)
+        area = CGRect(
+            x: area.minX + map.layoutMargins.left, y: area.minY + map.layoutMargins.top,
+            width: area.width - map.layoutMargins.left - map.layoutMargins.right,
+            height: area.height - map.layoutMargins.top - map.layoutMargins.bottom)
+        #endif
+        return area
+    }
+
+    private func assertFits(_ host: MapKitViewHost, file: StaticString = #filePath, line: UInt = #line) {
+        let map = host.mapView
+        let free = free(map)
+        let topLeft = point(map, region.center.latitude + 0.05, region.center.longitude - 0.05)
+        let bottomRight = point(map, region.center.latitude - 0.05, region.center.longitude + 0.05)
+        let shown = CGRect(
+            x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y)
+        XCTAssertTrue(free.insetBy(dx: -1, dy: -1).contains(shown), "\(shown) in \(free)", file: file, line: line)
+        let filled = max(shown.width / free.width, shown.height / free.height)
+        XCTAssertEqual(filled, 1, accuracy: 0.03, "\(shown) in \(free)", file: file, line: line)
+    }
+
+    private func assertSameCamera(
+        _ a: MKMapCamera, _ b: MKMapCamera, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertEqual(a.centerCoordinate.latitude, b.centerCoordinate.latitude, accuracy: 1e-6, file: file, line: line)
+        XCTAssertEqual(a.centerCoordinate.longitude, b.centerCoordinate.longitude, accuracy: 1e-6, file: file, line: line)
+        XCTAssertEqual(
+            a.centerCoordinateDistance, b.centerCoordinateDistance,
+            accuracy: b.centerCoordinateDistance * 1e-4, file: file, line: line)
+    }
+
+    func testThePaddedRegionFitsTheFreePart() throws {
+        let host = host()
+        #if os(iOS)
+        host.mapView.insetsLayoutMarginsFromSafeArea = false
+        for margins in [UIEdgeInsets.zero, UIEdgeInsets(top: 30, left: 10, bottom: 50, right: 20)] {
+            host.mapView.layoutMargins = margins
+            try host.setRegion(region: region, edgePadding: padding, animated: false)
+            assertFits(host)
+        }
+        #elseif os(macOS)
+        try host.setRegion(region: region, edgePadding: padding, animated: false)
+        assertFits(host)
+        #endif
+    }
+
+    func testZeroPaddingIsMapKitsSetRegion() throws {
+        let host = host()
+        let plain = self.host()
+        plain.mapView.setRegion(region.mkRegion, animated: false)
+
+        try host.setRegion(region: region, edgePadding: noPadding, animated: false)
+
+        assertSameCamera(host.mapView.camera, plain.mapView.camera)
+    }
+
+    func testAPaddedRegionAcrossTheAntimeridianKeepsItsCentre() throws {
+        let host = host()
+        try host.setRegion(
+            region: PlatformCoordinateRegion(
+                center: PlatformCoordinate(latitude: 0, longitude: 179.5),
+                span: PlatformCoordinateSpan(latitudeDelta: 2, longitudeDelta: 2)),
+            edgePadding: padding, animated: false)
+
+        let centre = point(host.mapView, 0, 179.5)
+        let free = free(host.mapView)
+        XCTAssertEqual(centre.x, free.midX, accuracy: 1)
+        XCTAssertEqual(centre.y, free.midY, accuracy: 1)
+    }
+
+    func testAPaddedMoveBeforeTheFirstLayoutWaitsForIt() throws {
+        let host = host(laidOut: false)
+        try host.setRegion(region: region, edgePadding: padding, animated: true)
+
+        layOut(host)
+
+        assertFits(host)
+        XCTAssertEqual(host.mapView.pendingMoves.count, 0)
+    }
+
+    func testAPaddedMoveWaitsForALayoutWithRoom() throws {
+        let host = host(laidOut: false)
+        try host.setRegion(region: region, edgePadding: padding, animated: false)
+
+        layOut(host, width: 100, height: 100)
+        XCTAssertEqual(host.mapView.pendingMoves.count, 1)
+        layOut(host)
+
+        assertFits(host)
+        XCTAssertEqual(host.mapView.pendingMoves.count, 0)
+    }
+
+    func testASetCameraReplacesAWaitingPaddedMove() throws {
+        let host = host(laidOut: false)
+        try host.setRegion(region: region, edgePadding: padding, animated: false)
+        layOut(host, width: 100, height: 100)
+        let camera = PlatformMapCamera(
+            centerCoordinate: PlatformCoordinate(latitude: 10, longitude: 10), distance: 50_000, heading: 0, pitch: 0)
+
+        try host.setCamera(camera: camera, animated: false)
+        XCTAssertEqual(host.mapView.pendingMoves.count, 0, "a replay would undo the user's next pan")
+        layOut(host)
+
+        XCTAssertEqual(host.mapView.camera.centerCoordinate.latitude, 10, accuracy: 0.01)
+        XCTAssertEqual(host.mapView.camera.centerCoordinate.longitude, 10, accuracy: 0.01)
+    }
+
+    func testASetCenterWaitsBehindAPaddedMove() throws {
+        let reference = host()
+        try reference.setRegion(region: region, edgePadding: padding, animated: false)
+        let host = host(laidOut: false)
+        try host.setRegion(region: region, edgePadding: padding, animated: false)
+        layOut(host, width: 100, height: 100)
+
+        try host.setCenter(coordinate: PlatformCoordinate(latitude: 41, longitude: 21), animated: false)
+        XCTAssertEqual(host.mapView.pendingMoves.count, 2)
+        layOut(host)
+
+        let camera = host.mapView.camera
+        XCTAssertEqual(camera.centerCoordinate.latitude, 41, accuracy: 0.01)
+        XCTAssertEqual(camera.centerCoordinate.longitude, 21, accuracy: 0.01)
+        let distance = reference.mapView.camera.centerCoordinateDistance
+        XCTAssertEqual(camera.centerCoordinateDistance, distance, accuracy: distance * 0.05)
+        XCTAssertEqual(host.mapView.pendingMoves.count, 0)
+    }
+
+    func testPaddingLargerThanTheMapThrowsAndMovesNothing() throws {
+        let host = host()
+        try host.setRegion(region: region, edgePadding: noPadding, animated: false)
+        let before = try XCTUnwrap(host.mapView.camera.copy() as? MKMapCamera)
+        let elsewhere = PlatformCoordinateRegion(
+            center: PlatformCoordinate(latitude: 0, longitude: 0), span: region.span)
+
+        for padding in [
+            PlatformEdgeInsets(top: 500, left: 0, bottom: 300, right: 0),
+            PlatformEdgeInsets(top: 0, left: 200, bottom: 0, right: 200),
+        ] {
+            XCTAssertThrowsError(try host.setRegion(region: elsewhere, edgePadding: padding, animated: false)) {
+                XCTAssertEqual(($0 as? MapKitHostError)?.code, "invalid-argument")
+            }
+        }
+
+        assertSameCamera(host.mapView.camera, before)
+        XCTAssertEqual(host.mapView.pendingMoves.count, 0)
+    }
+
+    /// MapKit's own `setRegion` turns the map north up and flat; so does a padded one.
+    func testAPaddedMoveResetsHeadingAndPitchLikeAPlainOne() throws {
+        for padding in [noPadding, padding] {
+            let host = host()
+            host.mapView.setCamera(
+                MKMapCamera(
+                    lookingAtCenter: CLLocationCoordinate2D(latitude: 40, longitude: 20), fromDistance: 20_000,
+                    pitch: 30, heading: 45), animated: false)
+            XCTAssertEqual(host.mapView.camera.heading, 45, accuracy: 0.1)
+            XCTAssertEqual(host.mapView.camera.pitch, 30, accuracy: 0.1)
+
+            try host.setRegion(region: region, edgePadding: padding, animated: false)
+
+            XCTAssertEqual(host.mapView.camera.heading, 0, accuracy: 0.1)
+            XCTAssertEqual(host.mapView.camera.pitch, 0, accuracy: 0.1)
+        }
+    }
+}
+
+@MainActor
+final class PinPropertyTests: XCTestCase {
+    private func label(_ view: MKAnnotationView) -> String? {
+        #if os(iOS)
+        return view.accessibilityLabel
+        #elseif os(macOS)
+        return view.accessibilityLabel()
+        #endif
+    }
+
+    private func state(_ view: MKAnnotationView) -> [String] {
+        ["\(view.displayPriority.rawValue)", "\(view.collisionMode.rawValue)", "\(view.isEnabled)", label(view) ?? "nil"]
+    }
+
+    /// An image pin and a marker, each with the view MapKit makes for that kind.
+    private var kinds: [(icon: PlatformAnnotationIcon, fresh: MKAnnotationView)] {
+        [
+            (pngIcon(width: 20, height: 20), MKAnnotationView(annotation: nil, reuseIdentifier: nil)),
+            (PlatformAnnotationIcon(type: .marker), MKMarkerAnnotationView(annotation: nil, reuseIdentifier: nil)),
+        ]
+    }
+
+    private func host(_ pins: [PlatformAnnotation]) throws -> MapKitViewHost {
+        let host = MapKitViewHost(registrar: NoopMessenger(), id: 0)
+        try host.updateAnnotations(toAdd: pins, toChange: [], idsToRemove: [])
+        return host
+    }
+
+    func testAPinWithoutValuesHasMapKitsDefaults() throws {
+        for (icon, fresh) in kinds {
+            let host = try host([titledAnnotation("a", icon: icon)])
+            let view = host.getAnnotationView(annotation: try XCTUnwrap(host.annotationsById["a"]))
+
+            XCTAssertEqual(view is MKMarkerAnnotationView, fresh is MKMarkerAnnotationView)
+            XCTAssertEqual(view.displayPriority, fresh.displayPriority)
+            XCTAssertEqual(view.collisionMode, fresh.collisionMode)
+        }
+    }
+
+    /// The Dart docs say so: an image is never hidden, a marker may be.
+    func testMapKitHidesMarkersBeforeImages() {
+        XCTAssertEqual(CollisionDefaults.image.displayPriority, .required)
+        XCTAssertLessThan(CollisionDefaults.marker.displayPriority.rawValue, MKFeatureDisplayPriority.required.rawValue)
+    }
+
+    func testAPinWithoutALabelKeepsMapKitsOwn() throws {
+        for title in ["Title", nil] {
+            for (icon, fresh) in kinds {
+                let host = try host([titledAnnotation("a", title: title, icon: icon)])
+                let annotation = try XCTUnwrap(host.annotationsById["a"])
+                fresh.annotation = annotation
+                let view = host.getAnnotationView(annotation: annotation)
+                XCTAssertEqual(label(view), label(fresh), title ?? "no title")
+
+                let labelled = try FlutterAnnotation(
+                    fromPlatform: titledAnnotation("a", title: title, icon: icon, label: "Label"))
+                host.applyViewState(labelled, to: view)
+                XCTAssertEqual(label(view), "Label")
+                host.applyViewState(annotation, to: view)
+                XCTAssertEqual(label(view), label(fresh), title ?? "no title")
+            }
+        }
+    }
+
+    func testValuesReachTheViewAndDoNotOutliveThePin() throws {
+        for (icon, _) in kinds {
+            let host = try host([
+                titledAnnotation(
+                    "set", icon: icon, enabled: false, collisionMode: .none, displayPriority: 250, label: "Label"),
+                titledAnnotation("plain", icon: icon),
+            ])
+            let plain = try XCTUnwrap(host.annotationsById["plain"])
+            let untouched = state(host.getAnnotationView(annotation: plain))
+
+            let view = host.getAnnotationView(annotation: try XCTUnwrap(host.annotationsById["set"]))
+            XCTAssertEqual(view.displayPriority.rawValue, 250)
+            XCTAssertEqual(view.collisionMode, MKAnnotationView.CollisionMode.none)
+            XCTAssertEqual(label(view), "Label")
+            XCTAssertFalse(view.isEnabled)
+
+            // What reuse does: the same view, handed to another pin.
+            host.applyViewState(plain, to: view)
+            XCTAssertEqual(state(view), untouched)
+        }
+    }
+
+    func testEveryCollisionModeReachesTheView() throws {
+        let modes: [(PlatformAnnotationViewCollisionMode, MKAnnotationView.CollisionMode)] = [
+            (.rectangle, .rectangle), (.circle, .circle), (.none, MKAnnotationView.CollisionMode.none),
+        ]
+        for (wire, mode) in modes {
+            let host = try host([titledAnnotation("a", collisionMode: wire)])
+            let view = host.getAnnotationView(annotation: try XCTUnwrap(host.annotationsById["a"]))
+            XCTAssertEqual(view.collisionMode, mode)
+        }
+    }
+}
+
+/// MapKit's selection as the plugin's safety net for taps. The recognizers in
+/// front of it are tested per platform: with real clicks on macOS; on iOS, where
+/// a test can't produce touches, by what they accept and report.
+@MainActor
+final class AnnotationTapTests: XCTestCase {
+    private func host(
+        _ messenger: NoopMessenger, _ annotations: [PlatformAnnotation], clustersConsumeTaps: Bool = false
+    ) throws -> MapKitViewHost {
+        let host = MapKitViewHost(registrar: messenger, id: 0)
+        host.mapView.frame = CGRect(x: 0, y: 0, width: 400, height: 400)
+        try host.updateMapConfiguration(configuration: mapConfiguration(clustersConsumeTaps: clustersConsumeTaps))
+        try host.updateAnnotations(toAdd: annotations, toChange: [], idsToRemove: [])
+        return host
+    }
+
+    private func view(_ host: MapKitViewHost, _ id: String) throws -> MKAnnotationView {
+        host.getAnnotationView(annotation: try XCTUnwrap(host.annotationsById[id]))
+    }
+
+    private func select(_ host: MapKitViewHost, _ view: MKAnnotationView) {
+        host.mapView(host.mapView, didSelect: view)
+    }
+
+    private func settle() async throws { try await Task.sleep(for: .milliseconds(200)) }
+
+    private func events(_ messenger: NoopMessenger) -> [String] {
+        messenger.sent.map(\.method).filter { $0.hasPrefix("onAnnotation") || $0 == "onClusterTap" }
+    }
+
+    func testMapKitsSelectionOfAConsumingPinIsATap() async throws {
+        let messenger = NoopMessenger()
+        let host = try host(messenger, [titledAnnotation("a", title: "A", consumesTaps: true)])
+        let view = try view(host, "a")
+
+        // As MapKit does it: the pin is selected by the time the delegate hears of it.
+        host.mapView.delegate = nil
+        host.mapView.selectAnnotation(try XCTUnwrap(host.annotationsById["a"]), animated: false)
+        host.mapView.delegate = host
+        select(host, view)
+        try await settle()
+
+        XCTAssertEqual(events(messenger), ["onAnnotationTap"])
+        XCTAssertEqual(messenger.args(of: "onAnnotationTap").first?.first as? String, "a")
+        XCTAssertFalse(try host.isAnnotationSelected(annotationId: "a"))
+        XCTAssertNil(host.currentlySelectedAnnotation)
+        XCTAssertEqual(host.revertedSelections, [], "MapKit never reported the deselection")
+    }
+
+    func testAPinThatConsumesNothingIsSelected() async throws {
+        let messenger = NoopMessenger()
+        let host = try host(messenger, [titledAnnotation("a", title: "A")])
+
+        select(host, try view(host, "a"))
+        try await settle()
+
+        XCTAssertEqual(events(messenger), ["onAnnotationSelect"])
+        XCTAssertEqual(host.currentlySelectedAnnotation, "a")
+    }
+
+    func testSelectAnnotationSelectsAConsumingPin() async throws {
+        let messenger = NoopMessenger()
+        let host = try host(messenger, [titledAnnotation("a", title: "A", consumesTaps: true)])
+
+        XCTAssertTrue(try host.selectAnnotation(annotationId: "a"))
+        // MapKit reports a selection only for a pin with a view on screen.
+        if host.programmaticSelections.contains("a") { select(host, try view(host, "a")) }
+        try await settle()
+
+        XCTAssertEqual(events(messenger), ["onAnnotationSelect"])
+        XCTAssertTrue(try host.isAnnotationSelected(annotationId: "a"))
+
+        XCTAssertTrue(try host.deselectAnnotation(annotationId: "a"))
+        XCTAssertEqual(host.programmaticSelections, [])
+        XCTAssertEqual(host.revertedSelections, [])
+    }
+
+    func testASelectAnnotationThatDidNotTakeLeavesTheNextTapATap() async throws {
+        let messenger = NoopMessenger()
+        let host = try host(messenger, [titledAnnotation("a", title: "A", consumesTaps: true)])
+        let view = try view(host, "a")
+        let annotation = try XCTUnwrap(host.annotationsById["a"])
+        host.mapView.removeAnnotation(annotation)
+        XCTAssertFalse(try host.selectAnnotation(annotationId: "a"))
+        host.mapView.addAnnotation(annotation)
+
+        select(host, view)
+        try await settle()
+
+        XCTAssertEqual(events(messenger), ["onAnnotationTap"])
+    }
+
+    func testRemovingAPinDropsItsMarks() throws {
+        let host = try host(NoopMessenger(), [titledAnnotation("a", consumesTaps: true)])
+        host.programmaticSelections = ["a"]
+        host.revertedSelections = ["a"]
+
+        try host.updateAnnotations(toAdd: [], toChange: [], idsToRemove: ["a"])
+
+        XCTAssertEqual(host.programmaticSelections, [])
+        XCTAssertEqual(host.revertedSelections, [])
+    }
+
+    func testConsumingFollowsAnInPlaceUpdate() throws {
+        let host = try host(NoopMessenger(), [titledAnnotation("a")])
+        let annotation = try XCTUnwrap(host.annotationsById["a"])
+        XCTAssertFalse(host.consumesTap(annotation))
+
+        try host.updateAnnotations(toAdd: [], toChange: [titledAnnotation("a", consumesTaps: true)], idsToRemove: [])
+
+        XCTAssertIdentical(host.annotationsById["a"], annotation)
+        XCTAssertTrue(host.consumesTap(annotation))
+    }
+
+    func testAClusterReportsItsMembersOnlyWhileTheSwitchIsOn() async throws {
+        let messenger = NoopMessenger()
+        let host = try host(
+            messenger, [titledAnnotation("a", cluster: "c"), titledAnnotation("b", cluster: "c")],
+            clustersConsumeTaps: true)
+        let cluster = MKClusterAnnotation(memberAnnotations: Array(host.annotationsById.values))
+        let view = MKMarkerAnnotationView(annotation: cluster, reuseIdentifier: nil)
+
+        select(host, view)
+        try await settle()
+
+        XCTAssertEqual(events(messenger), ["onClusterTap"])
+        let ids = try XCTUnwrap(messenger.args(of: "onClusterTap").first?.first as? [String])
+        XCTAssertEqual(Set(ids), ["a", "b"])
+        XCTAssertEqual(ids.count, 2)
+
+        try host.updateMapConfiguration(configuration: mapConfiguration())
+        select(host, view)
+        try await settle()
+
+        XCTAssertEqual(events(messenger), ["onClusterTap"])
     }
 }
 
@@ -1085,7 +1561,8 @@ final class SnapshotOverlayTests: XCTestCase {
             kind: .standard, emphasisStyle: .standard, elevationStyle: .flat, showsTraffic: false,
             showsCompass: true, showsScale: false, showsUserLocation: false, showsUserTrackingButton: false,
             userTrackingMode: .none, insetsLayoutMarginsFromSafeArea: true, isRotateEnabled: true,
-            isScrollEnabled: true, isZoomEnabled: true, isPitchEnabled: true, selectableMapFeatures: [])
+            isScrollEnabled: true, isZoomEnabled: true, isPitchEnabled: true, clusterConsumesTapEvents: false,
+            selectableMapFeatures: [])
     }
 
     private func tileViewportHost(

@@ -17,6 +17,7 @@ export 'src/exceptions.dart';
 export 'src/map_item_id.dart';
 export 'src/messages.g.dart'
     show
+        PlatformAnnotationViewCollisionMode,
         PlatformLineCap,
         PlatformLineJoin,
         PlatformMapElevationStyle,

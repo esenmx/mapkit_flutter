@@ -50,6 +50,7 @@ void main() {
         const MKStandardMapConfiguration(),
     bool isZoomEnabled = true,
     bool showsUserLocation = false,
+    bool clusterConsumesTapEvents = false,
     MKCameraZoomRange cameraZoomRange = .unbounded,
     Set<MKMapFeatureOptions> selectableMapFeatures = const {},
     EdgeInsets? layoutMargins,
@@ -59,6 +60,7 @@ void main() {
     VoidCallback? onCameraIdle,
     void Function(CLLocationCoordinate2D)? onTap,
     void Function(CLLocationCoordinate2D)? onLongPress,
+    ValueChanged<Set<MKAnnotationId>>? onClusterTap,
     ValueChanged<String>? onDidFailLoadingMap,
     ValueChanged<String>? onDidFailToLocateUser,
     ValueChanged<MKMapFeature>? onMapFeatureSelected,
@@ -73,6 +75,7 @@ void main() {
         preferredConfiguration: preferredConfiguration,
         isZoomEnabled: isZoomEnabled,
         showsUserLocation: showsUserLocation,
+        clusterConsumesTapEvents: clusterConsumesTapEvents,
         cameraZoomRange: cameraZoomRange,
         selectableMapFeatures: selectableMapFeatures,
         layoutMargins: layoutMargins,
@@ -82,6 +85,7 @@ void main() {
         onCameraIdle: onCameraIdle,
         onTap: onTap,
         onLongPress: onLongPress,
+        onClusterTap: onClusterTap,
         onDidFailLoadingMap: onDidFailLoadingMap,
         onDidFailToLocateUser: onDidFailToLocateUser,
         onMapFeatureSelected: onMapFeatureSelected,
@@ -375,6 +379,24 @@ void main() {
             (r) => r.minCenterCoordinateDistance,
           )
           .equals(500);
+    });
+
+    testWidgets('toggling clusterConsumesTapEvents pushes one update', (
+      tester,
+    ) async {
+      await tester.pumpWidget(map());
+      await tester.pump();
+      check(host.initializeParams().configuration.clusterConsumesTapEvents)
+          .isFalse;
+
+      await tester.pumpWidget(map(clusterConsumesTapEvents: true));
+      await tester.pump();
+
+      host.expectCalls(['initialize', 'updateMapConfiguration']);
+      final config = host.calls.expectLastArgs<PlatformMapConfiguration>(
+        'updateMapConfiguration',
+      );
+      check(config.clusterConsumesTapEvents).isTrue;
     });
 
     testWidgets('pushes a configuration update when the base style changes', (
@@ -922,6 +944,47 @@ void main() {
       check(fired).equals('second');
     });
 
+    testWidgets('annotation taps reach the latest closure', (tester) async {
+      final events = <String>[];
+      MKPointAnnotation tappable(String tag) => .new(
+        id: const .new('a'),
+        coordinate: applePark,
+        consumeTapEvents: true,
+        onTap: () => events.add(tag),
+      );
+      await tester.pumpWidget(map(annotations: {tappable('first')}));
+      await tester.pump();
+      await tester.pumpWidget(map(annotations: {tappable('second')}));
+      await tester.pump();
+
+      check(host.callNames).deepEquals(['initialize']);
+      requireCreated().eventHandler
+        ..onAnnotationTap('a')
+        ..onAnnotationTap('missing');
+      check(events).deepEquals(['second']);
+    });
+
+    testWidgets('a cluster tap delivers the ids of its members', (
+      tester,
+    ) async {
+      final taps = <Set<MKAnnotationId>>[];
+      await tester.pumpWidget(
+        map(
+          annotations: {annotation('a'), annotation('b')},
+          clusterConsumesTapEvents: true,
+          onClusterTap: taps.add,
+        ),
+      );
+      await tester.pump();
+
+      // The native map can lag behind a rebuild that removed some of them.
+      requireCreated().eventHandler
+        ..onClusterTap(['b', 'missing', 'a'])
+        ..onClusterTap(['missing']);
+      check(taps.single)
+          .deepEquals(<MKAnnotationId>{const .new('a'), const .new('b')});
+    });
+
     testWidgets(
       'callout tap and drag callbacks fire the latest closures after a rebuild',
       (tester) async {
@@ -1089,6 +1152,14 @@ void main() {
           .isA<ArgumentError>()
           .has('name', (e) => e.name)
           .equals('onMapFeatureSelected');
+    });
+
+    testWidgets('onClusterTap needs clusterConsumesTapEvents', (tester) async {
+      await tester.pumpWidget(map(onClusterTap: (_) {}));
+      check(tester.takeException())
+          .isA<ArgumentError>()
+          .has('name', (e) => e.name)
+          .equals('onClusterTap');
     });
 
     testWidgets('a rebuild that empties selectableMapFeatures throws', (

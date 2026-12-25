@@ -6,17 +6,18 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 
 import 'dart:async' as _i3;
-import 'dart:typed_data' as _i10;
-import 'dart:ui' as _i7;
+import 'dart:typed_data' as _i11;
+import 'dart:ui' as _i8;
 
-import 'package:mapkit_flutter/src/cl_location_coordinate_2d.dart' as _i6;
-import 'package:mapkit_flutter/src/map_item_id.dart' as _i8;
+import 'package:flutter/painting.dart' as _i6;
+import 'package:mapkit_flutter/src/cl_location_coordinate_2d.dart' as _i7;
+import 'package:mapkit_flutter/src/map_item_id.dart' as _i9;
 import 'package:mapkit_flutter/src/mk_coordinate_region.dart' as _i5;
 import 'package:mapkit_flutter/src/mk_map_camera.dart' as _i4;
-import 'package:mapkit_flutter/src/mk_map_snapshot_options.dart' as _i11;
+import 'package:mapkit_flutter/src/mk_map_snapshot_options.dart' as _i12;
 import 'package:mapkit_flutter/src/mk_map_view_controller.dart' as _i2;
-import 'package:mapkit_flutter/src/mk_point_annotation.dart' as _i9;
-import 'package:mapkit_flutter/src/mk_tile_overlay.dart' as _i12;
+import 'package:mapkit_flutter/src/mk_point_annotation.dart' as _i10;
+import 'package:mapkit_flutter/src/mk_tile_overlay.dart' as _i13;
 import 'package:mockito/mockito.dart' as _i1;
 
 // ignore_for_file: type=lint
@@ -67,16 +68,21 @@ class MockMKMapViewController extends _i1.Mock
   @override
   _i3.Future<void> setRegion(
     _i5.MKCoordinateRegion? region, {
+    _i6.EdgeInsets? edgePadding = _i6.EdgeInsets.zero,
     bool? animated = true,
   }) => (super.noSuchMethod(
-    Invocation.method(#setRegion, [region], {#animated: animated}),
+    Invocation.method(
+      #setRegion,
+      [region],
+      {#edgePadding: edgePadding, #animated: animated},
+    ),
     returnValue: _i3.Future<void>.value(),
     returnValueForMissingStub: _i3.Future<void>.value(),
   ) as _i3.Future<void>);
 
   @override
   _i3.Future<void> setCenter(
-    _i6.CLLocationCoordinate2D? coordinate, {
+    _i7.CLLocationCoordinate2D? coordinate, {
     bool? animated = true,
   }) => (super.noSuchMethod(
     Invocation.method(#setCenter, [coordinate], {#animated: animated}),
@@ -85,34 +91,35 @@ class MockMKMapViewController extends _i1.Mock
   ) as _i3.Future<void>);
 
   @override
-  _i3.Future<_i7.Offset?> convertToPoint(
-    _i6.CLLocationCoordinate2D? coordinate,
+  _i3.Future<_i8.Offset?> convertToPoint(
+    _i7.CLLocationCoordinate2D? coordinate,
   ) => (super.noSuchMethod(
     Invocation.method(#convertToPoint, [coordinate]),
-    returnValue: _i3.Future<_i7.Offset?>.value(),
-    returnValueForMissingStub: _i3.Future<_i7.Offset?>.value(),
-  ) as _i3.Future<_i7.Offset?>);
+    returnValue: _i3.Future<_i8.Offset?>.value(),
+    returnValueForMissingStub: _i3.Future<_i8.Offset?>.value(),
+  ) as _i3.Future<_i8.Offset?>);
 
   @override
-  _i3.Future<_i6.CLLocationCoordinate2D?> convertToCoordinate(
-    _i7.Offset? point,
+  _i3.Future<_i7.CLLocationCoordinate2D?> convertToCoordinate(
+    _i8.Offset? point,
   ) => (super.noSuchMethod(
     Invocation.method(#convertToCoordinate, [point]),
-    returnValue: _i3.Future<_i6.CLLocationCoordinate2D?>.value(),
-    returnValueForMissingStub: _i3.Future<_i6.CLLocationCoordinate2D?>.value(),
-  ) as _i3.Future<_i6.CLLocationCoordinate2D?>);
+    returnValue: _i3.Future<_i7.CLLocationCoordinate2D?>.value(),
+    returnValueForMissingStub: _i3.Future<_i7.CLLocationCoordinate2D?>.value(),
+  ) as _i3.Future<_i7.CLLocationCoordinate2D?>);
 
   @override
-  _i3.Future<bool> selectAnnotation(_i8.MapItemId<_i9.MKPointAnnotation>? id) =>
-      (super.noSuchMethod(
-        Invocation.method(#selectAnnotation, [id]),
-        returnValue: _i3.Future<bool>.value(false),
-        returnValueForMissingStub: _i3.Future<bool>.value(false),
-      ) as _i3.Future<bool>);
+  _i3.Future<bool> selectAnnotation(
+    _i9.MapItemId<_i10.MKPointAnnotation>? id,
+  ) => (super.noSuchMethod(
+    Invocation.method(#selectAnnotation, [id]),
+    returnValue: _i3.Future<bool>.value(false),
+    returnValueForMissingStub: _i3.Future<bool>.value(false),
+  ) as _i3.Future<bool>);
 
   @override
   _i3.Future<bool> deselectAnnotation(
-    _i8.MapItemId<_i9.MKPointAnnotation>? id,
+    _i9.MapItemId<_i10.MKPointAnnotation>? id,
   ) => (super.noSuchMethod(
     Invocation.method(#deselectAnnotation, [id]),
     returnValue: _i3.Future<bool>.value(false),
@@ -121,7 +128,7 @@ class MockMKMapViewController extends _i1.Mock
 
   @override
   _i3.Future<bool> isAnnotationSelected(
-    _i8.MapItemId<_i9.MKPointAnnotation>? id,
+    _i9.MapItemId<_i10.MKPointAnnotation>? id,
   ) => (super.noSuchMethod(
     Invocation.method(#isAnnotationSelected, [id]),
     returnValue: _i3.Future<bool>.value(false),
@@ -129,18 +136,18 @@ class MockMKMapViewController extends _i1.Mock
   ) as _i3.Future<bool>);
 
   @override
-  _i3.Future<_i10.Uint8List> takeSnapshot([
-    _i11.MKMapSnapshotOptions? options = const _i11.MKMapSnapshotOptions(),
+  _i3.Future<_i11.Uint8List> takeSnapshot([
+    _i12.MKMapSnapshotOptions? options = const _i12.MKMapSnapshotOptions(),
   ]) => (super.noSuchMethod(
     Invocation.method(#takeSnapshot, [options]),
-    returnValue: _i3.Future<_i10.Uint8List>.value(_i10.Uint8List(0)),
-    returnValueForMissingStub: _i3.Future<_i10.Uint8List>.value(
-      _i10.Uint8List(0),
+    returnValue: _i3.Future<_i11.Uint8List>.value(_i11.Uint8List(0)),
+    returnValueForMissingStub: _i3.Future<_i11.Uint8List>.value(
+      _i11.Uint8List(0),
     ),
-  ) as _i3.Future<_i10.Uint8List>);
+  ) as _i3.Future<_i11.Uint8List>);
 
   @override
-  _i3.Future<bool> openLookAround(_i6.CLLocationCoordinate2D? coordinate) =>
+  _i3.Future<bool> openLookAround(_i7.CLLocationCoordinate2D? coordinate) =>
       (super.noSuchMethod(
         Invocation.method(#openLookAround, [coordinate]),
         returnValue: _i3.Future<bool>.value(false),
@@ -148,7 +155,7 @@ class MockMKMapViewController extends _i1.Mock
       ) as _i3.Future<bool>);
 
   @override
-  _i3.Future<void> addTileOverlay(_i12.MKTileOverlay? overlay) =>
+  _i3.Future<void> addTileOverlay(_i13.MKTileOverlay? overlay) =>
       (super.noSuchMethod(
         Invocation.method(#addTileOverlay, [overlay]),
         returnValue: _i3.Future<void>.value(),
@@ -156,7 +163,7 @@ class MockMKMapViewController extends _i1.Mock
       ) as _i3.Future<void>);
 
   @override
-  _i3.Future<bool> removeTileOverlay(_i8.MapItemId<_i12.MKTileOverlay>? id) =>
+  _i3.Future<bool> removeTileOverlay(_i9.MapItemId<_i13.MKTileOverlay>? id) =>
       (super.noSuchMethod(
         Invocation.method(#removeTileOverlay, [id]),
         returnValue: _i3.Future<bool>.value(false),

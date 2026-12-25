@@ -15,6 +15,8 @@ class FlutterMapView: MKMapView, PlatformGestureRecognizerDelegate {
     /// Camera moves made while the view has no size, oldest first; replayed
     /// once it has real bounds so MapKit doesn't resolve them against a zero
     /// rect, and so a move made in `onMapCreated` outlives the initial camera.
+    /// A padded move waits until the view has room for it, and later moves wait
+    /// behind it.
     /// At most one move of each kind, in camera, region, center order: a camera
     /// move sets every camera property, a region move the center and zoom, a
     /// center move only the center, so each drops the queued moves it overwrites.
@@ -69,10 +71,11 @@ class FlutterMapView: MKMapView, PlatformGestureRecognizerDelegate {
     #endif
 
     private func reapplyPendingCamera() {
-        guard hasLayout, !pendingMoves.isEmpty else { return }
-        let moves = pendingMoves
-        pendingMoves = []
-        for move in moves {
+        guard hasLayout else { return }
+        // Taken out first: MapKit may lay out inside `apply` and call this again.
+        let ready = Array(pendingMoves.prefix { hasRoom(for: $0) })
+        pendingMoves.removeFirst(ready.count)
+        for move in ready {
             apply(move, animated: false)
         }
     }
@@ -82,27 +85,49 @@ class FlutterMapView: MKMapView, PlatformGestureRecognizerDelegate {
     enum CameraMove {
         case camera(MKMapCamera)
         case region(MKCoordinateRegion)
+        /// Replaces `region` when the call has an edge padding.
+        case paddedRect(MKMapRect, PlatformInsets)
         case center(CLLocationCoordinate2D)
     }
 
     /// Applies `move` now and, while the view has no size, queues it for
     /// replay. Once sized, queued moves replay first, even before the next
-    /// layout pass, so they never land on top of a later move.
-    func move(_ move: CameraMove, animated: Bool) {
-        guard hasLayout else {
+    /// layout pass, so they never land on top of a later move. A padded move
+    /// that has to wait isn't applied before its replay; on a sized view that
+    /// has no room for it, it throws.
+    func move(_ move: CameraMove, animated: Bool) throws {
+        reapplyPendingCamera()
+        guard hasRoom(for: move) else {
+            guard !hasLayout else {
+                throw mapKitError(.invalidArgument, "edgePadding leaves no room in a map of \(bounds.size) points.")
+            }
             enqueue(move)
-            apply(move, animated: false)
             return
         }
-        reapplyPendingCamera()
-        apply(move, animated: animated)
+        if !hasLayout || !pendingMoves.isEmpty {
+            enqueue(move)
+            // It replaced every waiting move and is applied right below.
+            if hasLayout, pendingMoves.count == 1 { pendingMoves = [] }
+        }
+        apply(move, animated: animated && hasLayout)
+    }
+
+    /// Whether a padded move leaves some of the map free; other moves always fit.
+    private func hasRoom(for move: CameraMove) -> Bool {
+        guard case .paddedRect(_, let padding) = move else { return true }
+        var free = bounds.size
+        #if os(iOS)
+        free.width -= layoutMargins.left + layoutMargins.right
+        free.height -= layoutMargins.top + layoutMargins.bottom
+        #endif
+        return free.width > padding.left + padding.right && free.height > padding.top + padding.bottom
     }
 
     private func enqueue(_ move: CameraMove) {
         switch move {
         case .camera:
             pendingMoves = []
-        case .region:
+        case .region, .paddedRect:
             pendingMoves.removeAll { if case .camera = $0 { false } else { true } }
         case .center:
             pendingMoves.removeAll { if case .center = $0 { true } else { false } }
@@ -114,6 +139,7 @@ class FlutterMapView: MKMapView, PlatformGestureRecognizerDelegate {
         switch move {
         case .camera(let camera): setCamera(camera, animated: animated)
         case .region(let region): setRegion(region, animated: animated)
+        case .paddedRect(let rect, let padding): setVisibleMapRect(rect, edgePadding: padding, animated: animated)
         case .center(let center): setCenter(center, animated: animated)
         }
     }
@@ -353,6 +379,10 @@ class FlutterMapView: MKMapView, PlatformGestureRecognizerDelegate {
         TouchHandler.handleMapTaps(tap: tap, flutterApi: self.flutterApi, in: self)
     }
 
+    // FIXME(P1): macOS can't drag a pin; the map pans instead. MKMapView privately
+    // implements this method and the next one and is the delegate of its own
+    // recognizers, its drag among them, so these replace MapKit's for all of them.
+    // Moving this view's recognizers to a delegate of their own is the likely fix.
     func gestureRecognizer(_ gestureRecognizer: PlatformGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: PlatformGestureRecognizer) -> Bool {
         return true

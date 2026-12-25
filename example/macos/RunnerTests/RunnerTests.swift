@@ -13,27 +13,16 @@ private func annotation(_ id: String, title: String? = nil, callout: Bool = fals
         icon: PlatformAnnotationIcon(type: .marker),
         title: title,
         calloutConsumesTapEvents: callout,
+        consumeTapEvents: false,
+        isEnabled: true,
         alpha: 1,
         anchorPointX: 0.5,
         anchorPointY: 1,
         isDraggable: true,
         isHidden: false,
-        zPriority: 500
+        zPriority: 500,
+        collisionMode: .automatic
     )
-}
-
-/// A real PNG (MapKit must decode it), `width`×`height` points at ratio 1.
-private func pngIcon(width: CGFloat = 20, height: CGFloat = 40) -> PlatformAnnotationIcon {
-    let rep = NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: Int(width), pixelsHigh: Int(height), bitsPerSample: 8, samplesPerPixel: 4,
-        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-    NSColor.red.setFill()
-    NSRect(x: 0, y: 0, width: width, height: height).fill()
-    NSGraphicsContext.restoreGraphicsState()
-    let png = rep.representation(using: .png, properties: [:])!
-    return PlatformAnnotationIcon(type: .image, imageBytes: [UInt8](png), imagePixelRatio: 1)
 }
 
 private func configuration(
@@ -58,6 +47,7 @@ private func configuration(
         isScrollEnabled: true,
         isZoomEnabled: true,
         isPitchEnabled: true,
+        clusterConsumesTapEvents: false,
         selectableMapFeatures: []
     )
 }
@@ -447,12 +437,15 @@ final class RunnerTests: XCTestCase {
             coordinate: hidden.coordinate,
             icon: hidden.icon,
             calloutConsumesTapEvents: false,
+            consumeTapEvents: false,
+            isEnabled: true,
             alpha: 1,
             anchorPointX: 0.5,
             anchorPointY: 1,
             isDraggable: false,
             isHidden: true,
-            zPriority: 500
+            zPriority: 500,
+            collisionMode: .automatic
         )
         try host.updateAnnotations(
             toAdd: [hidden, annotation("unattached"), annotation("visible")], toChange: [], idsToRemove: [])
@@ -491,12 +484,15 @@ final class RunnerTests: XCTestCase {
             icon: pngIcon(),
             title: "Pin",
             calloutConsumesTapEvents: false,
+            consumeTapEvents: false,
+            isEnabled: true,
             alpha: 1,
             anchorPointX: 0.5,
             anchorPointY: 1,
             isDraggable: true,
             isHidden: false,
-            zPriority: 500
+            zPriority: 500,
+            collisionMode: .automatic
         )
         try host.updateAnnotations(toAdd: [], toChange: [customIcon], idsToRemove: [])
         try await Task.sleep(for: .milliseconds(100))
@@ -522,12 +518,15 @@ final class RunnerTests: XCTestCase {
             icon: pngIcon(),
             title: "Pin",
             calloutConsumesTapEvents: false,
+            consumeTapEvents: false,
+            isEnabled: true,
             alpha: 1,
             anchorPointX: 0.5,
             anchorPointY: 1,
             isDraggable: true,
             isHidden: true,
-            zPriority: 500
+            zPriority: 500,
+            collisionMode: .automatic
         )
         try host.updateAnnotations(toAdd: [], toChange: [hiddenCustomIcon], idsToRemove: [])
         await fulfillment(of: [deselected], timeout: 2)
@@ -631,7 +630,17 @@ final class NaturalApiTests: XCTestCase {
         await fulfillment(of: [mapTap], timeout: 2)
     }
 
+    /// The test windows never take the focus, and in a window without it an
+    /// annotation view drops the click, unlike the map around it.
+    private static let viewsTakeTheFirstClick: Void = {
+        let takesIt: @convention(block) (NSView, NSEvent?) -> Bool = { _, _ in true }
+        if let method = class_getInstanceMethod(NSView.self, #selector(NSView.acceptsFirstMouse(for:))) {
+            method_setImplementation(method, imp_implementationWithBlock(takesIt))
+        }
+    }()
+
     private func clickWindow(_ host: MapKitViewHost) -> NSWindow {
+        Self.viewsTakeTheFirstClick
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 400, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -641,15 +650,20 @@ final class NaturalApiTests: XCTestCase {
         return window
     }
 
-    private func click(_ window: NSWindow, count: Int) throws {
-        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+    private func click(
+        _ window: NSWindow, count: Int, at point: NSPoint = NSPoint(x: 200, y: 200),
+        types: [NSEvent.EventType] = [.leftMouseDown, .leftMouseUp]
+    ) throws {
+        for type in types {
             window.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(
-                with: type, location: NSPoint(x: 200, y: 200), modifierFlags: [],
+                with: type, location: point, modifierFlags: [],
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
                 eventNumber: 0, clickCount: count, pressure: 1)))
         }
     }
 
+    // TODO(P3): got no tap once in 20 runs, beside an iOS build and a booting
+    // simulator. A main thread stalled between press and release isn't the cause.
     func testSingleClickIsAMapTap() async throws {
         let messenger = RecordingMessenger()
         let host = MapKitViewHost(registrar: messenger, id: 0)
@@ -689,13 +703,307 @@ final class NaturalApiTests: XCTestCase {
         XCTAssertLessThan(host.mapView.camera.centerCoordinateDistance, before * 0.9)
     }
 
+    func testAClickOnADisabledPinIsAMapTap() async throws {
+        let messenger = RecordingMessenger()
+        let host = MapKitViewHost(registrar: messenger, id: 0)
+        host.mapView.frame = CGRect(x: 0, y: 0, width: 400, height: 400)
+        let disabled = try FlutterAnnotation(fromPlatform: titledAnnotation("a", enabled: false))
+        let pin = MKAnnotationView(annotation: disabled, reuseIdentifier: nil)
+        pin.frame = CGRect(x: 100, y: 100, width: 40, height: 40)
+        host.mapView.addSubview(pin)
+        let mapTap = messenger.expectation(for: "onMapTap", in: self)
+
+        TouchHandler.handleMapTaps(
+            tap: FixedPointClick(at: CGPoint(x: 120, y: 120)), flutterApi: host.flutterApi, in: host.mapView)
+
+        await fulfillment(of: [mapTap], timeout: 2)
+    }
+
+    /// Not at 0°,0°: there MapKit parks the view of a macOS pin at the corner of the world.
+    private var tapPin: PlatformAnnotation {
+        titledAnnotation(
+            "tap", title: "T", icon: pngIcon(width: 40, height: 40), latitude: 1, longitude: 1, consumesTaps: true)
+    }
+
+    /// A map in a window with `annotations` on screen, spanning 10° around 0°,0°.
+    private func shownMap(
+        _ messenger: RecordingMessenger, _ annotations: [PlatformAnnotation], clustersConsumeTaps: Bool = false
+    ) async throws -> (host: MapKitViewHost, window: NSWindow) {
+        let host = MapKitViewHost(registrar: messenger, id: 0)
+        let window = clickWindow(host)
+        try host.updateMapConfiguration(configuration: mapConfiguration(clustersConsumeTaps: clustersConsumeTaps))
+        host.mapView.setRegion(MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: 0, longitude: 0),
+            span: MKCoordinateSpan(latitudeDelta: 10, longitudeDelta: 10)), animated: false)
+        try host.updateAnnotations(toAdd: annotations, toChange: [], idsToRemove: [])
+        if !clustersConsumeTaps {
+            for annotation in host.annotationsById.values { _ = try await shownView(host, annotation) }
+        }
+        return (host, window)
+    }
+
+    private func shownView(_ host: MapKitViewHost, _ annotation: MKAnnotation) async throws -> MKAnnotationView {
+        for _ in 0..<100 {
+            if let view = host.mapView.view(for: annotation), !view.bounds.isEmpty,
+               host.mapView.bounds.contains(view.convert(view.bounds, to: host.mapView)) { return view }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTFail("MapKit drew no view for \(annotation)")
+        throw CancellationError()
+    }
+
+    /// The centre of `view` in window coordinates.
+    private func centre(_ view: MKAnnotationView) -> NSPoint {
+        view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+    }
+
+    private func pinEvents(_ messenger: RecordingMessenger) -> [String] {
+        messenger.sent.filter { $0.method.hasPrefix("onAnnotation") || $0.method == "onClusterTap" }
+            .map { "\($0.method) \($0.args.first.flatMap { $0 as? String } ?? "")" }
+    }
+
+    /// Longer than MapKit takes to rule out a double click and select.
+    private func waitForMapKitsSelection() async throws {
+        try await Task.sleep(for: .seconds(NSEvent.doubleClickInterval + 0.7))
+    }
+
+    func testAClickOnAConsumingPinIsOneInstantTap() async throws {
+        let messenger = RecordingMessenger()
+        let (host, window) = try await shownMap(
+            messenger, [tapPin])
+        let pin = try await shownView(host, try XCTUnwrap(host.annotationsById["tap"]))
+
+        try click(window, count: 1, at: centre(pin))
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(pinEvents(messenger), ["onAnnotationTap tap"])
+
+        try await waitForMapKitsSelection()
+        XCTAssertEqual(pinEvents(messenger), ["onAnnotationTap tap"])
+        XCTAssertEqual(messenger.sent("onMapTap"), 0)
+        XCTAssertFalse(try host.isAnnotationSelected(annotationId: "tap"))
+    }
+
+    /// MapKit opens nothing for a disabled view, whatever `selectedAnnotations` says.
+    func testSelectAnnotationOpensADisabledPin() async throws {
+        let pin = titledAnnotation("a", title: "A", icon: pngIcon(), latitude: 1, longitude: 1, enabled: false)
+        let (host, _) = try await shownMap(RecordingMessenger(), [pin])
+        let view = try await shownView(host, try XCTUnwrap(host.annotationsById["a"]))
+
+        XCTAssertTrue(try host.selectAnnotation(annotationId: "a"))
+
+        XCTAssertTrue(view.isSelected)
+        XCTAssertFalse(view.isEnabled)
+
+        // The same before MapKit has made the view.
+        try host.updateAnnotations(toAdd: [pin], toChange: [], idsToRemove: [])
+        XCTAssertTrue(try host.selectAnnotation(annotationId: "a"))
+        try await Task.sleep(for: .seconds(1))
+        let next = try await shownView(host, try XCTUnwrap(host.annotationsById["a"]))
+        XCTAssertTrue(next.isSelected)
+        XCTAssertFalse(next.isEnabled)
+    }
+
+    func testARestyleLeavesAPinHiddenThatCollides() async throws {
+        let low = { (alpha: Double) in
+            titledAnnotation(
+                "low", icon: pngIcon(width: 40), latitude: 1, longitude: 1, alpha: alpha, displayPriority: 250)
+        }
+        let (host, _) = try await shownMap(RecordingMessenger(), [low(1)])
+        let view = try await shownView(host, try XCTUnwrap(host.annotationsById["low"]))
+        try host.updateAnnotations(
+            toAdd: [titledAnnotation("high", icon: pngIcon(width: 40), latitude: 1, longitude: 1, displayPriority: 1000)],
+            toChange: [], idsToRemove: [])
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertTrue(view.isHidden, "MapKit hides the lower priority")
+
+        try host.updateAnnotations(toAdd: [], toChange: [low(0.5)], idsToRemove: [])
+        try await Task.sleep(for: .milliseconds(500))
+
+        XCTAssertEqual(view.alphaValue, 0.5, accuracy: 0.01)
+        XCTAssertTrue(view.isHidden)
+    }
+
+    func testAClickOnTheBalloonOfASelectedMarkerIsATap() async throws {
+        let messenger = RecordingMessenger()
+        let (host, window) = try await shownMap(messenger, [
+            titledAnnotation(
+                "a", title: "A", icon: PlatformAnnotationIcon(type: .marker), latitude: 1, longitude: 1, consumesTaps: true),
+        ])
+        let view = try await shownView(host, try XCTUnwrap(host.annotationsById["a"]))
+        XCTAssertTrue(try host.selectAnnotation(annotationId: "a"))
+        try await waitForMapKitsSelection()
+
+        // Above the view's bounds, in the middle of the enlarged balloon.
+        let middle = NSPoint(x: view.bounds.midX, y: view.isFlipped ? -20 : view.bounds.maxY + 20)
+        try click(window, count: 1, at: view.convert(middle, to: nil))
+        try await waitForMapKitsSelection()
+
+        XCTAssertEqual(pinEvents(messenger), ["onAnnotationSelect a", "onAnnotationTap a"])
+        XCTAssertTrue(try host.isAnnotationSelected(annotationId: "a"))
+    }
+
+    func testASlowClickOnAConsumingPinIsOneTap() async throws {
+        let messenger = RecordingMessenger()
+        let (host, window) = try await shownMap(messenger, [
+            tapPin,
+            titledAnnotation("open", title: "O", icon: pngIcon(width: 40, height: 40), latitude: -3, longitude: 3),
+        ])
+        XCTAssertTrue(try host.selectAnnotation(annotationId: "open"))
+        let pin = centre(try await shownView(host, try XCTUnwrap(host.annotationsById["tap"])))
+        try await waitForMapKitsSelection()
+        let before = pinEvents(messenger).count
+
+        try click(window, count: 1, at: pin, types: [.leftMouseDown])
+        try await Task.sleep(for: .milliseconds(350))
+        XCTAssertEqual(pinEvents(messenger).dropFirst(before), [], "the button is still down")
+        try click(window, count: 1, at: pin, types: [.leftMouseUp])
+        try await waitForMapKitsSelection()
+
+        XCTAssertEqual(pinEvents(messenger).dropFirst(before), ["onAnnotationTap tap"])
+        XCTAssertTrue(try host.isAnnotationSelected(annotationId: "open"))
+    }
+
+    func testALongPressOnAConsumingPinIsNoTap() async throws {
+        let messenger = RecordingMessenger()
+        let (host, window) = try await shownMap(messenger, [tapPin])
+        let pin = centre(try await shownView(host, try XCTUnwrap(host.annotationsById["tap"])))
+
+        try click(window, count: 1, at: pin, types: [.leftMouseDown])
+        try await Task.sleep(for: .milliseconds(900))
+        try click(window, count: 1, at: pin, types: [.leftMouseUp])
+        try await waitForMapKitsSelection()
+
+        XCTAssertEqual(messenger.sent("onMapLongPress"), 1)
+        XCTAssertEqual(pinEvents(messenger), [])
+    }
+
+    func testAClickOnACalloutIsNoTapOnThePinBelowIt() async throws {
+        let messenger = RecordingMessenger()
+        let (host, window) = try await shownMap(messenger, [
+            titledAnnotation("open", title: "Callout", icon: pngIcon(width: 40, height: 40), latitude: 1, longitude: 1),
+        ])
+        let open = try await shownView(host, try XCTUnwrap(host.annotationsById["open"]))
+        XCTAssertTrue(try host.selectAnnotation(annotationId: "open"))
+        try await waitForMapKitsSelection()
+        let callout = try XCTUnwrap(open.subviews.first, "no callout")
+        let middle = callout.convert(NSPoint(x: callout.bounds.midX, y: callout.bounds.midY), to: host.mapView)
+        // A pin stands on its coordinate: 20 points lower, its middle is at `middle`.
+        let foot = NSPoint(x: middle.x, y: middle.y + (host.mapView.isFlipped ? 20 : -20))
+        let coordinate = host.mapView.convert(foot, toCoordinateFrom: host.mapView)
+        try host.updateAnnotations(toAdd: [
+            titledAnnotation(
+                "below", icon: pngIcon(width: 40, height: 40), latitude: coordinate.latitude,
+                longitude: coordinate.longitude, consumesTaps: true, zPriority: 100),
+        ], toChange: [], idsToRemove: [])
+        let below = try await shownView(host, try XCTUnwrap(host.annotationsById["below"]))
+        XCTAssertIdentical(TouchHandler.annotationView(at: middle, in: host.mapView), below)
+
+        try click(window, count: 1, at: host.mapView.convert(middle, to: nil))
+        try await waitForMapKitsSelection()
+
+        XCTAssertEqual(messenger.sent("onAnnotationTap"), 0)
+        XCTAssertTrue(try host.isAnnotationSelected(annotationId: "open"))
+    }
+
+    func testWhereConsumingPinsOverlapTheOneDrawnOnTopIsTapped() async throws {
+        let icon = pngIcon(width: 60, height: 60)
+        let messenger = RecordingMessenger()
+        // MapKit draws the southern pin on top, though it is added first.
+        let (host, window) = try await shownMap(messenger, [
+            titledAnnotation("south", icon: icon, latitude: 1, longitude: 1, consumesTaps: true),
+            titledAnnotation("north", icon: icon, latitude: 1.4, longitude: 1, consumesTaps: true),
+        ])
+        let south = try await shownView(host, try XCTUnwrap(host.annotationsById["south"]))
+
+        try click(window, count: 1, at: centre(south))
+        try await waitForMapKitsSelection()
+
+        XCTAssertEqual(pinEvents(messenger), ["onAnnotationTap south"])
+    }
+
+    func testAClickOnAConsumingPinLeavesTheSelectedOneSelected() async throws {
+        let messenger = RecordingMessenger()
+        let (host, window) = try await shownMap(messenger, [
+            tapPin,
+            titledAnnotation("open", title: "O", icon: pngIcon(width: 40, height: 40), latitude: -3, longitude: 3),
+        ])
+        XCTAssertTrue(try host.selectAnnotation(annotationId: "open"))
+        try await Task.sleep(for: .milliseconds(500))
+        let pin = try await shownView(host, try XCTUnwrap(host.annotationsById["tap"]))
+
+        try click(window, count: 1, at: centre(pin))
+        try await waitForMapKitsSelection()
+
+        XCTAssertEqual(pinEvents(messenger), ["onAnnotationSelect open", "onAnnotationTap tap"])
+        XCTAssertTrue(try host.isAnnotationSelected(annotationId: "open"))
+    }
+
+    func testAClickOnASelectedConsumingPinIsStillATap() async throws {
+        let messenger = RecordingMessenger()
+        let (host, window) = try await shownMap(
+            messenger, [tapPin])
+        XCTAssertTrue(try host.selectAnnotation(annotationId: "tap"))
+        try await Task.sleep(for: .milliseconds(500))
+        let pin = try await shownView(host, try XCTUnwrap(host.annotationsById["tap"]))
+
+        try click(window, count: 1, at: centre(pin))
+        try await waitForMapKitsSelection()
+
+        XCTAssertEqual(pinEvents(messenger), ["onAnnotationSelect tap", "onAnnotationTap tap"])
+        XCTAssertTrue(try host.isAnnotationSelected(annotationId: "tap"))
+    }
+
+    func testADoubleClickOnAConsumingPinIsTwoTapsAndNoZoom() async throws {
+        let messenger = RecordingMessenger()
+        let (host, window) = try await shownMap(
+            messenger, [tapPin])
+        let pin = try await shownView(host, try XCTUnwrap(host.annotationsById["tap"]))
+        let before = host.mapView.camera.centerCoordinateDistance
+
+        try click(window, count: 1, at: centre(pin))
+        try click(window, count: 2, at: centre(pin))
+        try await waitForMapKitsSelection()
+        try await Task.sleep(for: .seconds(1))
+
+        XCTAssertEqual(pinEvents(messenger), ["onAnnotationTap tap", "onAnnotationTap tap"])
+        XCTAssertEqual(host.mapView.camera.centerCoordinateDistance, before, accuracy: before * 0.001)
+    }
+
+    func testAClickOnAClusterReportsItsMembersAtOnce() async throws {
+        let messenger = RecordingMessenger()
+        let (host, window) = try await shownMap(
+            messenger, (0..<3).map { titledAnnotation("m\($0)", latitude: 1, longitude: 1 + Double($0) * 0.01, cluster: "c") },
+            clustersConsumeTaps: true)
+        var cluster: MKAnnotationView?
+        // A marker has no size until MapKit has downloaded its artwork.
+        for _ in 0..<600 where cluster == nil {
+            try await Task.sleep(for: .milliseconds(100))
+            cluster = TouchHandler.annotationViews(in: host.mapView)
+                .first { $0.annotation is MKClusterAnnotation && !$0.bounds.isEmpty }
+        }
+        let view = try XCTUnwrap(cluster, "MapKit drew no cluster")
+        let members = try XCTUnwrap(view.annotation as? MKClusterAnnotation).memberAnnotations
+            .compactMap { ($0 as? FlutterAnnotation)?.id }
+
+        try click(window, count: 1, at: centre(view))
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(messenger.sent("onClusterTap"), 1)
+
+        try await waitForMapKitsSelection()
+        XCTAssertEqual(messenger.sent("onClusterTap"), 1)
+        XCTAssertGreaterThan(members.count, 1)
+        let ids = try XCTUnwrap(messenger.args(of: "onClusterTap").first?.first as? [String])
+        XCTAssertEqual(Set(ids), Set(members))
+    }
+
     func testUndecodableImageBytesFailTheWholeUpdate() throws {
         let host = MapKitViewHost(registrar: RecordingMessenger(), id: 0)
         let broken = PlatformAnnotation(
             id: "broken", coordinate: PlatformCoordinate(latitude: 0, longitude: 0),
             icon: PlatformAnnotationIcon(type: .image, imageBytes: [1, 2, 3]),
-            calloutConsumesTapEvents: false, alpha: 1, anchorPointX: 0.5, anchorPointY: 1,
-            isDraggable: false, isHidden: false, zPriority: 500)
+            calloutConsumesTapEvents: false, consumeTapEvents: false, isEnabled: true,
+            alpha: 1, anchorPointX: 0.5, anchorPointY: 1,
+            isDraggable: false, isHidden: false, zPriority: 500, collisionMode: .automatic)
         XCTAssertThrowsError(
             try host.updateAnnotations(toAdd: [annotation("ok"), broken], toChange: [], idsToRemove: [])
         ) { error in
@@ -804,6 +1112,7 @@ final class NaturalApiTests: XCTestCase {
                 try $0.setRegion(
                     region: PlatformCoordinateRegion(
                         center: target, span: PlatformCoordinateSpan(latitudeDelta: 1, longitudeDelta: 1)),
+                    edgePadding: noPadding,
                     animated: true)
             }),
             ("setCenter", { try $0.setCenter(coordinate: target, animated: true) }),
@@ -855,10 +1164,10 @@ final class NaturalApiTests: XCTestCase {
         func moves(_ host: MapKitViewHost) throws {
             for i in 0..<50 {
                 try host.setCenter(coordinate: PlatformCoordinate(latitude: Double(i % 7), longitude: 1), animated: false)
-                try host.setRegion(region: region, animated: false)
+                try host.setRegion(region: region, edgePadding: noPadding, animated: false)
                 try host.setCamera(camera: camera, animated: false)
             }
-            try host.setRegion(region: region, animated: false)
+            try host.setRegion(region: region, edgePadding: noPadding, animated: false)
             try host.setCenter(coordinate: PlatformCoordinate(latitude: 41, longitude: 21), animated: false)
         }
         let reference = MapKitViewHost(registrar: RecordingMessenger(), id: 0)
@@ -884,8 +1193,9 @@ final class NaturalApiTests: XCTestCase {
         func pin(_ anchorY: Double) -> PlatformAnnotation {
             PlatformAnnotation(
                 id: "img", coordinate: PlatformCoordinate(latitude: 0, longitude: 0), icon: pngIcon(width: 20, height: 40),
-                calloutConsumesTapEvents: false, alpha: 1, anchorPointX: 0.5, anchorPointY: anchorY,
-                isDraggable: false, isHidden: false, zPriority: 500)
+                calloutConsumesTapEvents: false, consumeTapEvents: false, isEnabled: true,
+                alpha: 1, anchorPointX: 0.5, anchorPointY: anchorY,
+                isDraggable: false, isHidden: false, zPriority: 500, collisionMode: .automatic)
         }
         try host.updateAnnotations(toAdd: [pin(1)], toChange: [], idsToRemove: [])
         let bottomCenter = host.getAnnotationView(annotation: try XCTUnwrap(host.annotationsById["img"]))
@@ -930,8 +1240,9 @@ final class SnapshotCompositingTests: XCTestCase {
             span: MKCoordinateSpan(latitudeDelta: 1, longitudeDelta: 1)), animated: false)
         try host.updateAnnotations(toAdd: [PlatformAnnotation(
             id: "pin", coordinate: PlatformCoordinate(latitude: 0.25, longitude: -0.25),
-            icon: pngIcon(width: 30, height: 30), calloutConsumesTapEvents: false, alpha: 1,
-            anchorPointX: 0.5, anchorPointY: 0.5, isDraggable: false, isHidden: false, zPriority: 500)],
+            icon: pngIcon(width: 30, height: 30), calloutConsumesTapEvents: false, consumeTapEvents: false, isEnabled: true,
+            alpha: 1,
+            anchorPointX: 0.5, anchorPointY: 0.5, isDraggable: false, isHidden: false, zPriority: 500, collisionMode: .automatic)],
             toChange: [], idsToRemove: [])
         try host.updatePolygons(toAdd: [PlatformPolygon(
             id: "square",
@@ -989,7 +1300,9 @@ final class SnapshotCompositingTests: XCTestCase {
         try host.updateAnnotations(toAdd: [PlatformAnnotation(
             id: "marker", coordinate: PlatformCoordinate(latitude: 0.25, longitude: -0.25),
             icon: PlatformAnnotationIcon(type: .marker, markerTintArgb: 0xFFFF_0000), calloutConsumesTapEvents: false,
-            alpha: 1, anchorPointX: 0.5, anchorPointY: 1, isDraggable: false, isHidden: false, zPriority: 500)],
+            consumeTapEvents: false,
+            isEnabled: true,
+            alpha: 1, anchorPointX: 0.5, anchorPointY: 1, isDraggable: false, isHidden: false, zPriority: 500, collisionMode: .automatic)],
             toChange: [], idsToRemove: [])
         let pin = host.mapView.convert(CLLocationCoordinate2D(latitude: 0.25, longitude: -0.25), toPointTo: host.mapView)
         let pinTop = CGPoint(x: pin.x, y: host.mapView.isFlipped ? pin.y : 400 - pin.y)
@@ -1010,8 +1323,9 @@ final class SnapshotCompositingTests: XCTestCase {
         let host = try compositingHost()
         try host.updateAnnotations(toAdd: [PlatformAnnotation(
             id: "inside", coordinate: PlatformCoordinate(latitude: -0.2, longitude: 0.2),
-            icon: pngIcon(width: 30, height: 30), calloutConsumesTapEvents: false, alpha: 1,
-            anchorPointX: 0.5, anchorPointY: 0.5, isDraggable: false, isHidden: false, zPriority: 500)],
+            icon: pngIcon(width: 30, height: 30), calloutConsumesTapEvents: false, consumeTapEvents: false, isEnabled: true,
+            alpha: 1,
+            anchorPointX: 0.5, anchorPointY: 0.5, isDraggable: false, isHidden: false, zPriority: 500, collisionMode: .automatic)],
             toChange: [], idsToRemove: [])
         let inside = host.mapView.convert(CLLocationCoordinate2D(latitude: -0.2, longitude: 0.2), toPointTo: host.mapView)
         let insideTop = CGPoint(x: inside.x, y: host.mapView.isFlipped ? inside.y : 400 - inside.y)

@@ -321,6 +321,22 @@ extension MapKitFlutterApiBridge$Methods on MapKitFlutterApiBridge {
     );
   }
 
+  /// A tap on an annotation whose <code>consumeTapEvents</code> is set.
+  void onAnnotationTapWithAnnotationId(
+    objc.NSString annotationIdArg, {
+    required MapKitHostError error,
+  }) {
+    final _$$ref = object$.ref;
+    final _$$ref$1 = annotationIdArg.ref;
+    final _$$ref$2 = error.ref;
+    _objc_msgSend_pfv6jd(
+      _$$ref.pointer,
+      _sel_onAnnotationTapWithAnnotationId_error_,
+      _$$ref$1.pointer,
+      _$$ref$2.pointer,
+    );
+  }
+
   /// onCalloutTapWithAnnotationId:error:
   void onCalloutTapWithAnnotationId(
     objc.NSString annotationIdArg, {
@@ -386,6 +402,23 @@ extension MapKitFlutterApiBridge$Methods on MapKitFlutterApiBridge {
     _objc_msgSend_pfv6jd(
       _$$ref.pointer,
       _sel_onCircleTapWithCircleId_error_,
+      _$$ref$1.pointer,
+      _$$ref$2.pointer,
+    );
+  }
+
+  /// A tap on a cluster while <code>clusterConsumesTapEvents</code> is set: the ids of its
+  /// members, in no particular order.
+  void onClusterTapWithPigeonVar_args(
+    objc.NSData pigeonVar_args, {
+    required MapKitHostError error,
+  }) {
+    final _$$ref = object$.ref;
+    final _$$ref$1 = pigeonVar_args.ref;
+    final _$$ref$2 = error.ref;
+    _objc_msgSend_pfv6jd(
+      _$$ref.pointer,
+      _sel_onClusterTapWithPigeonVar_args_error_,
       _$$ref$1.pointer,
       _$$ref$2.pointer,
     );
@@ -540,6 +573,8 @@ interface class MapKitFlutterApiBridge$Builder {
     required void Function(objc.NSString, MapKitHostError)
     onAnnotationSelectWithAnnotationId_error_,
     required void Function(objc.NSString, MapKitHostError)
+    onAnnotationTapWithAnnotationId_error_,
+    required void Function(objc.NSString, MapKitHostError)
     onCalloutTapWithAnnotationId_error_,
     required void Function(MapKitHostError) onCameraIdleWithError_,
     required void Function(MapKitHostError) onCameraMoveStartedWithError_,
@@ -547,6 +582,8 @@ interface class MapKitFlutterApiBridge$Builder {
     onCameraMoveWithPigeonVar_args_error_,
     required void Function(objc.NSString, MapKitHostError)
     onCircleTapWithCircleId_error_,
+    required void Function(objc.NSData, MapKitHostError)
+    onClusterTapWithPigeonVar_args_error_,
     required void Function(objc.NSString, MapKitHostError)
     onDidFailLoadingMapWithError_error_,
     required void Function(objc.NSString, MapKitHostError)
@@ -584,6 +621,8 @@ interface class MapKitFlutterApiBridge$Builder {
         );
     MapKitFlutterApiBridge$Builder.onAnnotationSelectWithAnnotationId_error_
         .implement(builder, onAnnotationSelectWithAnnotationId_error_);
+    MapKitFlutterApiBridge$Builder.onAnnotationTapWithAnnotationId_error_
+        .implement(builder, onAnnotationTapWithAnnotationId_error_);
     MapKitFlutterApiBridge$Builder.onCalloutTapWithAnnotationId_error_
         .implement(builder, onCalloutTapWithAnnotationId_error_);
     MapKitFlutterApiBridge$Builder.onCameraIdleWithError_.implement(
@@ -600,6 +639,8 @@ interface class MapKitFlutterApiBridge$Builder {
       builder,
       onCircleTapWithCircleId_error_,
     );
+    MapKitFlutterApiBridge$Builder.onClusterTapWithPigeonVar_args_error_
+        .implement(builder, onClusterTapWithPigeonVar_args_error_);
     MapKitFlutterApiBridge$Builder.onDidFailLoadingMapWithError_error_
         .implement(builder, onDidFailLoadingMapWithError_error_);
     MapKitFlutterApiBridge$Builder.onDidFailToLocateUserWithError_error_
@@ -643,6 +684,8 @@ interface class MapKitFlutterApiBridge$Builder {
     required void Function(objc.NSString, MapKitHostError)
     onAnnotationSelectWithAnnotationId_error_,
     required void Function(objc.NSString, MapKitHostError)
+    onAnnotationTapWithAnnotationId_error_,
+    required void Function(objc.NSString, MapKitHostError)
     onCalloutTapWithAnnotationId_error_,
     required void Function(MapKitHostError) onCameraIdleWithError_,
     required void Function(MapKitHostError) onCameraMoveStartedWithError_,
@@ -650,6 +693,8 @@ interface class MapKitFlutterApiBridge$Builder {
     onCameraMoveWithPigeonVar_args_error_,
     required void Function(objc.NSString, MapKitHostError)
     onCircleTapWithCircleId_error_,
+    required void Function(objc.NSData, MapKitHostError)
+    onClusterTapWithPigeonVar_args_error_,
     required void Function(objc.NSString, MapKitHostError)
     onDidFailLoadingMapWithError_error_,
     required void Function(objc.NSString, MapKitHostError)
@@ -684,6 +729,8 @@ interface class MapKitFlutterApiBridge$Builder {
         );
     MapKitFlutterApiBridge$Builder.onAnnotationSelectWithAnnotationId_error_
         .implement(builder, onAnnotationSelectWithAnnotationId_error_);
+    MapKitFlutterApiBridge$Builder.onAnnotationTapWithAnnotationId_error_
+        .implement(builder, onAnnotationTapWithAnnotationId_error_);
     MapKitFlutterApiBridge$Builder.onCalloutTapWithAnnotationId_error_
         .implement(builder, onCalloutTapWithAnnotationId_error_);
     MapKitFlutterApiBridge$Builder.onCameraIdleWithError_.implement(
@@ -700,6 +747,8 @@ interface class MapKitFlutterApiBridge$Builder {
       builder,
       onCircleTapWithCircleId_error_,
     );
+    MapKitFlutterApiBridge$Builder.onClusterTapWithPigeonVar_args_error_
+        .implement(builder, onClusterTapWithPigeonVar_args_error_);
     MapKitFlutterApiBridge$Builder.onDidFailLoadingMapWithError_error_
         .implement(builder, onDidFailLoadingMapWithError_error_);
     MapKitFlutterApiBridge$Builder.onDidFailToLocateUserWithError_error_
@@ -741,6 +790,8 @@ interface class MapKitFlutterApiBridge$Builder {
     required void Function(objc.NSString, MapKitHostError)
     onAnnotationSelectWithAnnotationId_error_,
     required void Function(objc.NSString, MapKitHostError)
+    onAnnotationTapWithAnnotationId_error_,
+    required void Function(objc.NSString, MapKitHostError)
     onCalloutTapWithAnnotationId_error_,
     required void Function(MapKitHostError) onCameraIdleWithError_,
     required void Function(MapKitHostError) onCameraMoveStartedWithError_,
@@ -748,6 +799,8 @@ interface class MapKitFlutterApiBridge$Builder {
     onCameraMoveWithPigeonVar_args_error_,
     required void Function(objc.NSString, MapKitHostError)
     onCircleTapWithCircleId_error_,
+    required void Function(objc.NSData, MapKitHostError)
+    onClusterTapWithPigeonVar_args_error_,
     required void Function(objc.NSString, MapKitHostError)
     onDidFailLoadingMapWithError_error_,
     required void Function(objc.NSString, MapKitHostError)
@@ -791,6 +844,8 @@ interface class MapKitFlutterApiBridge$Builder {
           builder,
           onAnnotationSelectWithAnnotationId_error_,
         );
+    MapKitFlutterApiBridge$Builder.onAnnotationTapWithAnnotationId_error_
+        .implementAsListener(builder, onAnnotationTapWithAnnotationId_error_);
     MapKitFlutterApiBridge$Builder.onCalloutTapWithAnnotationId_error_
         .implementAsListener(builder, onCalloutTapWithAnnotationId_error_);
     MapKitFlutterApiBridge$Builder.onCameraIdleWithError_.implementAsListener(
@@ -803,6 +858,8 @@ interface class MapKitFlutterApiBridge$Builder {
         .implementAsListener(builder, onCameraMoveWithPigeonVar_args_error_);
     MapKitFlutterApiBridge$Builder.onCircleTapWithCircleId_error_
         .implementAsListener(builder, onCircleTapWithCircleId_error_);
+    MapKitFlutterApiBridge$Builder.onClusterTapWithPigeonVar_args_error_
+        .implementAsListener(builder, onClusterTapWithPigeonVar_args_error_);
     MapKitFlutterApiBridge$Builder.onDidFailLoadingMapWithError_error_
         .implementAsListener(builder, onDidFailLoadingMapWithError_error_);
     MapKitFlutterApiBridge$Builder.onDidFailToLocateUserWithError_error_
@@ -844,6 +901,8 @@ interface class MapKitFlutterApiBridge$Builder {
     required void Function(objc.NSString, MapKitHostError)
     onAnnotationSelectWithAnnotationId_error_,
     required void Function(objc.NSString, MapKitHostError)
+    onAnnotationTapWithAnnotationId_error_,
+    required void Function(objc.NSString, MapKitHostError)
     onCalloutTapWithAnnotationId_error_,
     required void Function(MapKitHostError) onCameraIdleWithError_,
     required void Function(MapKitHostError) onCameraMoveStartedWithError_,
@@ -851,6 +910,8 @@ interface class MapKitFlutterApiBridge$Builder {
     onCameraMoveWithPigeonVar_args_error_,
     required void Function(objc.NSString, MapKitHostError)
     onCircleTapWithCircleId_error_,
+    required void Function(objc.NSData, MapKitHostError)
+    onClusterTapWithPigeonVar_args_error_,
     required void Function(objc.NSString, MapKitHostError)
     onDidFailLoadingMapWithError_error_,
     required void Function(objc.NSString, MapKitHostError)
@@ -891,6 +952,8 @@ interface class MapKitFlutterApiBridge$Builder {
           builder,
           onAnnotationSelectWithAnnotationId_error_,
         );
+    MapKitFlutterApiBridge$Builder.onAnnotationTapWithAnnotationId_error_
+        .implementAsListener(builder, onAnnotationTapWithAnnotationId_error_);
     MapKitFlutterApiBridge$Builder.onCalloutTapWithAnnotationId_error_
         .implementAsListener(builder, onCalloutTapWithAnnotationId_error_);
     MapKitFlutterApiBridge$Builder.onCameraIdleWithError_.implementAsListener(
@@ -903,6 +966,8 @@ interface class MapKitFlutterApiBridge$Builder {
         .implementAsListener(builder, onCameraMoveWithPigeonVar_args_error_);
     MapKitFlutterApiBridge$Builder.onCircleTapWithCircleId_error_
         .implementAsListener(builder, onCircleTapWithCircleId_error_);
+    MapKitFlutterApiBridge$Builder.onClusterTapWithPigeonVar_args_error_
+        .implementAsListener(builder, onClusterTapWithPigeonVar_args_error_);
     MapKitFlutterApiBridge$Builder.onDidFailLoadingMapWithError_error_
         .implementAsListener(builder, onDidFailLoadingMapWithError_error_);
     MapKitFlutterApiBridge$Builder.onDidFailToLocateUserWithError_error_
@@ -941,6 +1006,8 @@ interface class MapKitFlutterApiBridge$Builder {
     required void Function(objc.NSString, MapKitHostError)
     onAnnotationSelectWithAnnotationId_error_,
     required void Function(objc.NSString, MapKitHostError)
+    onAnnotationTapWithAnnotationId_error_,
+    required void Function(objc.NSString, MapKitHostError)
     onCalloutTapWithAnnotationId_error_,
     required void Function(MapKitHostError) onCameraIdleWithError_,
     required void Function(MapKitHostError) onCameraMoveStartedWithError_,
@@ -948,6 +1015,8 @@ interface class MapKitFlutterApiBridge$Builder {
     onCameraMoveWithPigeonVar_args_error_,
     required void Function(objc.NSString, MapKitHostError)
     onCircleTapWithCircleId_error_,
+    required void Function(objc.NSData, MapKitHostError)
+    onClusterTapWithPigeonVar_args_error_,
     required void Function(objc.NSString, MapKitHostError)
     onDidFailLoadingMapWithError_error_,
     required void Function(objc.NSString, MapKitHostError)
@@ -991,6 +1060,8 @@ interface class MapKitFlutterApiBridge$Builder {
           builder,
           onAnnotationSelectWithAnnotationId_error_,
         );
+    MapKitFlutterApiBridge$Builder.onAnnotationTapWithAnnotationId_error_
+        .implementAsBlocking(builder, onAnnotationTapWithAnnotationId_error_);
     MapKitFlutterApiBridge$Builder.onCalloutTapWithAnnotationId_error_
         .implementAsBlocking(builder, onCalloutTapWithAnnotationId_error_);
     MapKitFlutterApiBridge$Builder.onCameraIdleWithError_.implementAsBlocking(
@@ -1003,6 +1074,8 @@ interface class MapKitFlutterApiBridge$Builder {
         .implementAsBlocking(builder, onCameraMoveWithPigeonVar_args_error_);
     MapKitFlutterApiBridge$Builder.onCircleTapWithCircleId_error_
         .implementAsBlocking(builder, onCircleTapWithCircleId_error_);
+    MapKitFlutterApiBridge$Builder.onClusterTapWithPigeonVar_args_error_
+        .implementAsBlocking(builder, onClusterTapWithPigeonVar_args_error_);
     MapKitFlutterApiBridge$Builder.onDidFailLoadingMapWithError_error_
         .implementAsBlocking(builder, onDidFailLoadingMapWithError_error_);
     MapKitFlutterApiBridge$Builder.onDidFailToLocateUserWithError_error_
@@ -1044,6 +1117,8 @@ interface class MapKitFlutterApiBridge$Builder {
     required void Function(objc.NSString, MapKitHostError)
     onAnnotationSelectWithAnnotationId_error_,
     required void Function(objc.NSString, MapKitHostError)
+    onAnnotationTapWithAnnotationId_error_,
+    required void Function(objc.NSString, MapKitHostError)
     onCalloutTapWithAnnotationId_error_,
     required void Function(MapKitHostError) onCameraIdleWithError_,
     required void Function(MapKitHostError) onCameraMoveStartedWithError_,
@@ -1051,6 +1126,8 @@ interface class MapKitFlutterApiBridge$Builder {
     onCameraMoveWithPigeonVar_args_error_,
     required void Function(objc.NSString, MapKitHostError)
     onCircleTapWithCircleId_error_,
+    required void Function(objc.NSData, MapKitHostError)
+    onClusterTapWithPigeonVar_args_error_,
     required void Function(objc.NSString, MapKitHostError)
     onDidFailLoadingMapWithError_error_,
     required void Function(objc.NSString, MapKitHostError)
@@ -1091,6 +1168,8 @@ interface class MapKitFlutterApiBridge$Builder {
           builder,
           onAnnotationSelectWithAnnotationId_error_,
         );
+    MapKitFlutterApiBridge$Builder.onAnnotationTapWithAnnotationId_error_
+        .implementAsBlocking(builder, onAnnotationTapWithAnnotationId_error_);
     MapKitFlutterApiBridge$Builder.onCalloutTapWithAnnotationId_error_
         .implementAsBlocking(builder, onCalloutTapWithAnnotationId_error_);
     MapKitFlutterApiBridge$Builder.onCameraIdleWithError_.implementAsBlocking(
@@ -1103,6 +1182,8 @@ interface class MapKitFlutterApiBridge$Builder {
         .implementAsBlocking(builder, onCameraMoveWithPigeonVar_args_error_);
     MapKitFlutterApiBridge$Builder.onCircleTapWithCircleId_error_
         .implementAsBlocking(builder, onCircleTapWithCircleId_error_);
+    MapKitFlutterApiBridge$Builder.onClusterTapWithPigeonVar_args_error_
+        .implementAsBlocking(builder, onClusterTapWithPigeonVar_args_error_);
     MapKitFlutterApiBridge$Builder.onDidFailLoadingMapWithError_error_
         .implementAsBlocking(builder, onDidFailLoadingMapWithError_error_);
     MapKitFlutterApiBridge$Builder.onDidFailToLocateUserWithError_error_
@@ -1304,6 +1385,56 @@ interface class MapKitFlutterApiBridge$Builder {
         objc.getProtocolMethodSignature(
           _protocol_MapKitFlutterApiBridge,
           _sel_onAnnotationSelectWithAnnotationId_error_,
+          isRequired: true,
+          isInstanceMethod: true,
+        ),
+        (void Function(objc.NSString, MapKitHostError) func) =>
+            ObjCBlock_ffiVoid_ffiVoid_NSString_MapKitHostError.fromFunction(
+              (
+                ffi.Pointer<ffi.Void> _,
+                objc.NSString arg1,
+                MapKitHostError arg2,
+              ) => func(arg1, arg2),
+            ),
+        (void Function(objc.NSString, MapKitHostError) func) =>
+            ObjCBlock_ffiVoid_ffiVoid_NSString_MapKitHostError.listener(
+              (
+                ffi.Pointer<ffi.Void> _,
+                objc.NSString arg1,
+                MapKitHostError arg2,
+              ) => func(arg1, arg2),
+            ),
+        (void Function(objc.NSString, MapKitHostError) func) =>
+            ObjCBlock_ffiVoid_ffiVoid_NSString_MapKitHostError.blocking(
+              (
+                ffi.Pointer<ffi.Void> _,
+                objc.NSString arg1,
+                MapKitHostError arg2,
+              ) => func(arg1, arg2),
+            ),
+      );
+
+  /// A tap on an annotation whose <code>consumeTapEvents</code> is set.
+  static final onAnnotationTapWithAnnotationId_error_ =
+      objc.ObjCProtocolListenableMethod<
+        void Function(objc.NSString, MapKitHostError)
+      >(
+        _protocol_MapKitFlutterApiBridge,
+        _sel_onAnnotationTapWithAnnotationId_error_,
+        ffi.Native.addressOf<
+              ffi.NativeFunction<
+                ffi.Void Function(
+                  ffi.Pointer<objc.ObjCObjectImpl>,
+                  ffi.Pointer<ffi.Void>,
+                  ffi.Pointer<objc.ObjCObjectImpl>,
+                  ffi.Pointer<objc.ObjCObjectImpl>,
+                )
+              >
+            >(_19nu2e9_protocolTrampoline_fjrv01)
+            .cast(),
+        objc.getProtocolMethodSignature(
+          _protocol_MapKitFlutterApiBridge,
+          _sel_onAnnotationTapWithAnnotationId_error_,
           isRequired: true,
           isInstanceMethod: true,
         ),
@@ -1548,6 +1679,57 @@ interface class MapKitFlutterApiBridge$Builder {
               (
                 ffi.Pointer<ffi.Void> _,
                 objc.NSString arg1,
+                MapKitHostError arg2,
+              ) => func(arg1, arg2),
+            ),
+      );
+
+  /// A tap on a cluster while <code>clusterConsumesTapEvents</code> is set: the ids of its
+  /// members, in no particular order.
+  static final onClusterTapWithPigeonVar_args_error_ =
+      objc.ObjCProtocolListenableMethod<
+        void Function(objc.NSData, MapKitHostError)
+      >(
+        _protocol_MapKitFlutterApiBridge,
+        _sel_onClusterTapWithPigeonVar_args_error_,
+        ffi.Native.addressOf<
+              ffi.NativeFunction<
+                ffi.Void Function(
+                  ffi.Pointer<objc.ObjCObjectImpl>,
+                  ffi.Pointer<ffi.Void>,
+                  ffi.Pointer<objc.ObjCObjectImpl>,
+                  ffi.Pointer<objc.ObjCObjectImpl>,
+                )
+              >
+            >(_19nu2e9_protocolTrampoline_fjrv01)
+            .cast(),
+        objc.getProtocolMethodSignature(
+          _protocol_MapKitFlutterApiBridge,
+          _sel_onClusterTapWithPigeonVar_args_error_,
+          isRequired: true,
+          isInstanceMethod: true,
+        ),
+        (void Function(objc.NSData, MapKitHostError) func) =>
+            ObjCBlock_ffiVoid_ffiVoid_NSData_MapKitHostError.fromFunction(
+              (
+                ffi.Pointer<ffi.Void> _,
+                objc.NSData arg1,
+                MapKitHostError arg2,
+              ) => func(arg1, arg2),
+            ),
+        (void Function(objc.NSData, MapKitHostError) func) =>
+            ObjCBlock_ffiVoid_ffiVoid_NSData_MapKitHostError.listener(
+              (
+                ffi.Pointer<ffi.Void> _,
+                objc.NSData arg1,
+                MapKitHostError arg2,
+              ) => func(arg1, arg2),
+            ),
+        (void Function(objc.NSData, MapKitHostError) func) =>
+            ObjCBlock_ffiVoid_ffiVoid_NSData_MapKitHostError.blocking(
+              (
+                ffi.Pointer<ffi.Void> _,
+                objc.NSData arg1,
                 MapKitHostError arg2,
               ) => func(arg1, arg2),
             ),
@@ -2424,7 +2606,9 @@ extension MapKitHostApiSetup$Methods on MapKitHostApiSetup {
     );
   }
 
-  /// <code>MKMapView.setRegion(_:animated:)</code>.
+  /// <code>MKMapView.setRegion(_:animated:)</code>, or
+  /// <code>MKMapView.setVisibleMapRect(_:edgePadding:animated:)</code> when an edge of
+  /// [edgePadding] isn’t zero. Throws: <code>invalid-argument</code>.
   void setRegionWithAnimated(
     bool animatedArg, {
     required objc.NSData pigeonVar_args,
@@ -4698,6 +4882,19 @@ extension PlatformAnnotationBridge$Methods on PlatformAnnotationBridge {
         : objc.NSString.fromPointer($ret, retain: true, release: true);
   }
 
+  /// collisionMode
+  PlatformAnnotationViewCollisionMode get collisionMode {
+    final _$$ref = object$.ref;
+    final $ret = _objc_msgSend_mkgmjd(_$$ref.pointer, _sel_collisionMode);
+    return PlatformAnnotationViewCollisionMode.fromValue($ret);
+  }
+
+  /// consumeTapEvents
+  bool get consumeTapEvents {
+    final _$$ref = object$.ref;
+    return _objc_msgSend_91o635(_$$ref.pointer, _sel_consumeTapEvents);
+  }
+
   /// coordinate
   PlatformCoordinateBridge get coordinate {
     final _$$ref = object$.ref;
@@ -4707,6 +4904,15 @@ extension PlatformAnnotationBridge$Methods on PlatformAnnotationBridge {
       retain: true,
       release: true,
     );
+  }
+
+  /// <code>MKAnnotationView.displayPriority</code>; null keeps MapKit’s default.
+  objc.NSNumber? get displayPriority {
+    final _$$ref = object$.ref;
+    final $ret = _objc_msgSend_151sglz(_$$ref.pointer, _sel_displayPriority);
+    return $ret.address == 0
+        ? null
+        : objc.NSNumber.fromPointer($ret, retain: true, release: true);
   }
 
   /// icon
@@ -4727,7 +4933,7 @@ extension PlatformAnnotationBridge$Methods on PlatformAnnotationBridge {
     return objc.NSString.fromPointer($ret, retain: true, release: true);
   }
 
-  /// initWithId:coordinate:icon:title:subtitle:calloutConsumesTapEvents:alpha:anchorPointX:anchorPointY:isDraggable:isHidden:zPriority:clusteringIdentifier:
+  /// initWithId:coordinate:icon:title:subtitle:calloutConsumesTapEvents:consumeTapEvents:isEnabled:alpha:anchorPointX:anchorPointY:isDraggable:isHidden:zPriority:clusteringIdentifier:collisionMode:displayPriority:spokenLabel:
   PlatformAnnotationBridge initWithId(
     objc.NSString id, {
     required PlatformCoordinateBridge coordinate,
@@ -4735,6 +4941,8 @@ extension PlatformAnnotationBridge$Methods on PlatformAnnotationBridge {
     objc.NSString? title,
     objc.NSString? subtitle,
     required bool calloutConsumesTapEvents,
+    required bool consumeTapEvents,
+    required bool isEnabled,
     required double alpha,
     required double anchorPointX,
     required double anchorPointY,
@@ -4742,6 +4950,9 @@ extension PlatformAnnotationBridge$Methods on PlatformAnnotationBridge {
     required bool isHidden,
     required double zPriority,
     objc.NSString? clusteringIdentifier,
+    required PlatformAnnotationViewCollisionMode collisionMode,
+    objc.NSNumber? displayPriority,
+    objc.NSString? spokenLabel,
   }) {
     final _$$ref = object$.ref;
     final _$$ref$1 = id.ref;
@@ -4750,15 +4961,19 @@ extension PlatformAnnotationBridge$Methods on PlatformAnnotationBridge {
     final _$$ref$4 = title?.ref;
     final _$$ref$5 = subtitle?.ref;
     final _$$ref$6 = clusteringIdentifier?.ref;
-    final $ret = _objc_msgSend_svuiq1(
+    final _$$ref$7 = displayPriority?.ref;
+    final _$$ref$8 = spokenLabel?.ref;
+    final $ret = _objc_msgSend_1ylbr0t(
       _$$ref.retainAndReturnPointer(),
-      _sel_initWithId_coordinate_icon_title_subtitle_calloutConsumesTapEvents_alpha_anchorPointX_anchorPointY_isDraggable_isHidden_zPriority_clusteringIdentifier_,
+      _sel_initWithId_coordinate_icon_title_subtitle_calloutConsumesTapEvents_consumeTapEvents_isEnabled_alpha_anchorPointX_anchorPointY_isDraggable_isHidden_zPriority_clusteringIdentifier_collisionMode_displayPriority_spokenLabel_,
       _$$ref$1.pointer,
       _$$ref$2.pointer,
       _$$ref$3.pointer,
       _$$ref$4?.pointer ?? ffi.nullptr,
       _$$ref$5?.pointer ?? ffi.nullptr,
       calloutConsumesTapEvents,
+      consumeTapEvents,
+      isEnabled,
       alpha,
       anchorPointX,
       anchorPointY,
@@ -4766,6 +4981,9 @@ extension PlatformAnnotationBridge$Methods on PlatformAnnotationBridge {
       isHidden,
       zPriority,
       _$$ref$6?.pointer ?? ffi.nullptr,
+      collisionMode.value,
+      _$$ref$7?.pointer ?? ffi.nullptr,
+      _$$ref$8?.pointer ?? ffi.nullptr,
     );
     return PlatformAnnotationBridge.fromPointer(
       $ret,
@@ -4778,6 +4996,12 @@ extension PlatformAnnotationBridge$Methods on PlatformAnnotationBridge {
   bool get isDraggable {
     final _$$ref = object$.ref;
     return _objc_msgSend_91o635(_$$ref.pointer, _sel_isDraggable);
+  }
+
+  /// isEnabled
+  bool get isEnabled {
+    final _$$ref = object$.ref;
+    return _objc_msgSend_91o635(_$$ref.pointer, _sel_isEnabled);
   }
 
   /// isHidden
@@ -4825,11 +5049,34 @@ extension PlatformAnnotationBridge$Methods on PlatformAnnotationBridge {
     );
   }
 
+  /// setCollisionMode:
+  set collisionMode(PlatformAnnotationViewCollisionMode value) {
+    final _$$ref = object$.ref;
+    _objc_msgSend_fozghp(_$$ref.pointer, _sel_setCollisionMode_, value.value);
+  }
+
+  /// setConsumeTapEvents:
+  set consumeTapEvents(bool value) {
+    final _$$ref = object$.ref;
+    _objc_msgSend_1s56lr9(_$$ref.pointer, _sel_setConsumeTapEvents_, value);
+  }
+
   /// setCoordinate:
   set coordinate(PlatformCoordinateBridge value) {
     final _$$ref = object$.ref;
     final _$$ref$1 = value.ref;
     _objc_msgSend_xtuoz7(_$$ref.pointer, _sel_setCoordinate_, _$$ref$1.pointer);
+  }
+
+  /// <code>MKAnnotationView.displayPriority</code>; null keeps MapKit’s default.
+  set displayPriority(objc.NSNumber? value) {
+    final _$$ref = object$.ref;
+    final _$$ref$1 = value?.ref;
+    _objc_msgSend_xtuoz7(
+      _$$ref.pointer,
+      _sel_setDisplayPriority_,
+      _$$ref$1?.pointer ?? ffi.nullptr,
+    );
   }
 
   /// setIcon:
@@ -4852,10 +5099,29 @@ extension PlatformAnnotationBridge$Methods on PlatformAnnotationBridge {
     _objc_msgSend_1s56lr9(_$$ref.pointer, _sel_setIsDraggable_, value);
   }
 
+  /// setIsEnabled:
+  set isEnabled(bool value) {
+    final _$$ref = object$.ref;
+    _objc_msgSend_1s56lr9(_$$ref.pointer, _sel_setIsEnabled_, value);
+  }
+
   /// setIsHidden:
   set isHidden(bool value) {
     final _$$ref = object$.ref;
     _objc_msgSend_1s56lr9(_$$ref.pointer, _sel_setIsHidden_, value);
+  }
+
+  /// <code>accessibilityLabel</code> in the public API. Pigeon generates an <code>NSObject</code>
+  /// subclass from this class, and UIKit already declares that name on every
+  /// <code>NSObject</code>.
+  set spokenLabel(objc.NSString? value) {
+    final _$$ref = object$.ref;
+    final _$$ref$1 = value?.ref;
+    _objc_msgSend_xtuoz7(
+      _$$ref.pointer,
+      _sel_setSpokenLabel_,
+      _$$ref$1?.pointer ?? ffi.nullptr,
+    );
   }
 
   /// setSubtitle:
@@ -4884,6 +5150,17 @@ extension PlatformAnnotationBridge$Methods on PlatformAnnotationBridge {
   set zPriority(double value) {
     final _$$ref = object$.ref;
     _objc_msgSend_hwm8nu(_$$ref.pointer, _sel_setZPriority_, value);
+  }
+
+  /// <code>accessibilityLabel</code> in the public API. Pigeon generates an <code>NSObject</code>
+  /// subclass from this class, and UIKit already declares that name on every
+  /// <code>NSObject</code>.
+  objc.NSString? get spokenLabel {
+    final _$$ref = object$.ref;
+    final $ret = _objc_msgSend_151sglz(_$$ref.pointer, _sel_spokenLabel);
+    return $ret.address == 0
+        ? null
+        : objc.NSString.fromPointer($ret, retain: true, release: true);
   }
 
   /// subtitle
@@ -5159,6 +5436,37 @@ enum PlatformAnnotationIconType {
       'Unknown value for PlatformAnnotationIconType: $value',
     ),
   };
+}
+
+/// The shape MapKit uses to tell whether an annotation collides with others
+/// (<code>MKAnnotationView.CollisionMode</code>).
+/// See: https://developer.apple.com/documentation/mapkit/mkannotationview/collisionmode-swift.enum
+enum PlatformAnnotationViewCollisionMode {
+  /// MapKit’s own choice for this kind of annotation. Default.
+  PlatformAnnotationViewCollisionModeAutomatic(0),
+
+  /// The whole rectangle of the annotation view.
+  PlatformAnnotationViewCollisionModeRectangle(1),
+
+  /// A circle inscribed in the rectangle of the annotation view.
+  PlatformAnnotationViewCollisionModeCircle(2),
+
+  /// Collides with nothing.
+  PlatformAnnotationViewCollisionModeNone(3);
+
+  final int value;
+  const PlatformAnnotationViewCollisionMode(this.value);
+
+  static PlatformAnnotationViewCollisionMode fromValue(int value) =>
+      switch (value) {
+        0 => PlatformAnnotationViewCollisionModeAutomatic,
+        1 => PlatformAnnotationViewCollisionModeRectangle,
+        2 => PlatformAnnotationViewCollisionModeCircle,
+        3 => PlatformAnnotationViewCollisionModeNone,
+        _ => throw ArgumentError(
+          'Unknown value for PlatformAnnotationViewCollisionMode: $value',
+        ),
+      };
 }
 
 /// Mirrors <code>MKMapView.CameraZoomRange</code> — distances in meters.
@@ -6224,6 +6532,12 @@ extension PlatformMapConfigurationBridge$Methods
           );
   }
 
+  /// clusterConsumesTapEvents
+  bool get clusterConsumesTapEvents {
+    final _$$ref = object$.ref;
+    return _objc_msgSend_91o635(_$$ref.pointer, _sel_clusterConsumesTapEvents);
+  }
+
   /// elevationStyle
   PlatformMapElevationStyle get elevationStyle {
     final _$$ref = object$.ref;
@@ -6238,7 +6552,7 @@ extension PlatformMapConfigurationBridge$Methods
     return PlatformMapEmphasisStyle.fromValue($ret);
   }
 
-  /// initWithKind:emphasisStyle:elevationStyle:showsTraffic:showsCompass:showsScale:showsUserLocation:showsUserTrackingButton:userTrackingMode:insetsLayoutMarginsFromSafeArea:isRotateEnabled:isScrollEnabled:isZoomEnabled:isPitchEnabled:selectableMapFeatures:pointOfInterestFilter:cameraZoomRange:cameraBoundary:layoutMargins:
+  /// initWithKind:emphasisStyle:elevationStyle:showsTraffic:showsCompass:showsScale:showsUserLocation:showsUserTrackingButton:userTrackingMode:insetsLayoutMarginsFromSafeArea:isRotateEnabled:isScrollEnabled:isZoomEnabled:isPitchEnabled:clusterConsumesTapEvents:selectableMapFeatures:pointOfInterestFilter:cameraZoomRange:cameraBoundary:layoutMargins:
   PlatformMapConfigurationBridge initWithKind(
     PlatformMapKind kind, {
     required PlatformMapEmphasisStyle emphasisStyle,
@@ -6254,6 +6568,7 @@ extension PlatformMapConfigurationBridge$Methods
     required bool isScrollEnabled,
     required bool isZoomEnabled,
     required bool isPitchEnabled,
+    required bool clusterConsumesTapEvents,
     required objc.NSArray selectableMapFeatures,
     PlatformPointOfInterestFilterBridge? pointOfInterestFilter,
     PlatformCameraZoomRangeBridge? cameraZoomRange,
@@ -6266,9 +6581,9 @@ extension PlatformMapConfigurationBridge$Methods
     final _$$ref$3 = cameraZoomRange?.ref;
     final _$$ref$4 = cameraBoundary?.ref;
     final _$$ref$5 = layoutMargins?.ref;
-    final $ret = _objc_msgSend_zzyapv(
+    final $ret = _objc_msgSend_11fbxn(
       _$$ref.retainAndReturnPointer(),
-      _sel_initWithKind_emphasisStyle_elevationStyle_showsTraffic_showsCompass_showsScale_showsUserLocation_showsUserTrackingButton_userTrackingMode_insetsLayoutMarginsFromSafeArea_isRotateEnabled_isScrollEnabled_isZoomEnabled_isPitchEnabled_selectableMapFeatures_pointOfInterestFilter_cameraZoomRange_cameraBoundary_layoutMargins_,
+      _sel_initWithKind_emphasisStyle_elevationStyle_showsTraffic_showsCompass_showsScale_showsUserLocation_showsUserTrackingButton_userTrackingMode_insetsLayoutMarginsFromSafeArea_isRotateEnabled_isScrollEnabled_isZoomEnabled_isPitchEnabled_clusterConsumesTapEvents_selectableMapFeatures_pointOfInterestFilter_cameraZoomRange_cameraBoundary_layoutMargins_,
       kind.value,
       emphasisStyle.value,
       elevationStyle.value,
@@ -6283,6 +6598,7 @@ extension PlatformMapConfigurationBridge$Methods
       isScrollEnabled,
       isZoomEnabled,
       isPitchEnabled,
+      clusterConsumesTapEvents,
       _$$ref$1.pointer,
       _$$ref$2?.pointer ?? ffi.nullptr,
       _$$ref$3?.pointer ?? ffi.nullptr,
@@ -6394,6 +6710,16 @@ extension PlatformMapConfigurationBridge$Methods
       _$$ref.pointer,
       _sel_setCameraZoomRange_,
       _$$ref$1?.pointer ?? ffi.nullptr,
+    );
+  }
+
+  /// setClusterConsumesTapEvents:
+  set clusterConsumesTapEvents(bool value) {
+    final _$$ref = object$.ref;
+    _objc_msgSend_1s56lr9(
+      _$$ref.pointer,
+      _sel_setClusterConsumesTapEvents_,
+      value,
     );
   }
 
@@ -9010,6 +9336,61 @@ final _objc_msgSend_1168nik = objc.msgSendPointer
         int,
       )
     >();
+final _objc_msgSend_11fbxn = objc.msgSendPointer
+    .cast<
+      ffi.NativeFunction<
+        ffi.Pointer<objc.ObjCObjectImpl> Function(
+          ffi.Pointer<objc.ObjCObjectImpl>,
+          ffi.Pointer<objc.ObjCSelector>,
+          ffi.Long,
+          ffi.Long,
+          ffi.Long,
+          ffi.Bool,
+          ffi.Bool,
+          ffi.Bool,
+          ffi.Bool,
+          ffi.Bool,
+          ffi.Long,
+          ffi.Bool,
+          ffi.Bool,
+          ffi.Bool,
+          ffi.Bool,
+          ffi.Bool,
+          ffi.Bool,
+          ffi.Pointer<objc.ObjCObjectImpl>,
+          ffi.Pointer<objc.ObjCObjectImpl>,
+          ffi.Pointer<objc.ObjCObjectImpl>,
+          ffi.Pointer<objc.ObjCObjectImpl>,
+          ffi.Pointer<objc.ObjCObjectImpl>,
+        )
+      >
+    >()
+    .asFunction<
+      ffi.Pointer<objc.ObjCObjectImpl> Function(
+        ffi.Pointer<objc.ObjCObjectImpl>,
+        ffi.Pointer<objc.ObjCSelector>,
+        int,
+        int,
+        int,
+        bool,
+        bool,
+        bool,
+        bool,
+        bool,
+        int,
+        bool,
+        bool,
+        bool,
+        bool,
+        bool,
+        bool,
+        ffi.Pointer<objc.ObjCObjectImpl>,
+        ffi.Pointer<objc.ObjCObjectImpl>,
+        ffi.Pointer<objc.ObjCObjectImpl>,
+        ffi.Pointer<objc.ObjCObjectImpl>,
+        ffi.Pointer<objc.ObjCObjectImpl>,
+      )
+    >();
 final _objc_msgSend_11spmsz = objc.msgSendPointer
     .cast<
       ffi.NativeFunction<
@@ -9542,6 +9923,57 @@ final _objc_msgSend_1xvqovw = objc.msgSendPointer
         ffi.Pointer<objc.ObjCSelector>,
       )
     >();
+final _objc_msgSend_1ylbr0t = objc.msgSendPointer
+    .cast<
+      ffi.NativeFunction<
+        ffi.Pointer<objc.ObjCObjectImpl> Function(
+          ffi.Pointer<objc.ObjCObjectImpl>,
+          ffi.Pointer<objc.ObjCSelector>,
+          ffi.Pointer<objc.ObjCObjectImpl>,
+          ffi.Pointer<objc.ObjCObjectImpl>,
+          ffi.Pointer<objc.ObjCObjectImpl>,
+          ffi.Pointer<objc.ObjCObjectImpl>,
+          ffi.Pointer<objc.ObjCObjectImpl>,
+          ffi.Bool,
+          ffi.Bool,
+          ffi.Bool,
+          ffi.Double,
+          ffi.Double,
+          ffi.Double,
+          ffi.Bool,
+          ffi.Bool,
+          ffi.Double,
+          ffi.Pointer<objc.ObjCObjectImpl>,
+          ffi.Long,
+          ffi.Pointer<objc.ObjCObjectImpl>,
+          ffi.Pointer<objc.ObjCObjectImpl>,
+        )
+      >
+    >()
+    .asFunction<
+      ffi.Pointer<objc.ObjCObjectImpl> Function(
+        ffi.Pointer<objc.ObjCObjectImpl>,
+        ffi.Pointer<objc.ObjCSelector>,
+        ffi.Pointer<objc.ObjCObjectImpl>,
+        ffi.Pointer<objc.ObjCObjectImpl>,
+        ffi.Pointer<objc.ObjCObjectImpl>,
+        ffi.Pointer<objc.ObjCObjectImpl>,
+        ffi.Pointer<objc.ObjCObjectImpl>,
+        bool,
+        bool,
+        bool,
+        double,
+        double,
+        double,
+        bool,
+        bool,
+        double,
+        ffi.Pointer<objc.ObjCObjectImpl>,
+        int,
+        ffi.Pointer<objc.ObjCObjectImpl>,
+        ffi.Pointer<objc.ObjCObjectImpl>,
+      )
+    >();
 final _objc_msgSend_3f5lti = objc.msgSendPointer
     .cast<
       ffi.NativeFunction<
@@ -9797,6 +10229,23 @@ final _objc_msgSend_e6om1n = objc.msgSendPointer
         int,
       )
     >();
+final _objc_msgSend_fozghp = objc.msgSendPointer
+    .cast<
+      ffi.NativeFunction<
+        ffi.Void Function(
+          ffi.Pointer<objc.ObjCObjectImpl>,
+          ffi.Pointer<objc.ObjCSelector>,
+          ffi.Long,
+        )
+      >
+    >()
+    .asFunction<
+      void Function(
+        ffi.Pointer<objc.ObjCObjectImpl>,
+        ffi.Pointer<objc.ObjCSelector>,
+        int,
+      )
+    >();
 final _objc_msgSend_hwm8nu = objc.msgSendPointer
     .cast<
       ffi.NativeFunction<
@@ -9854,6 +10303,21 @@ final _objc_msgSend_jlk5i3 = objc.msgSendPointer
         ffi.Pointer<objc.ObjCSelector>,
         int,
         ffi.Pointer<objc.ObjCObjectImpl>,
+      )
+    >();
+final _objc_msgSend_mkgmjd = objc.msgSendPointer
+    .cast<
+      ffi.NativeFunction<
+        ffi.Long Function(
+          ffi.Pointer<objc.ObjCObjectImpl>,
+          ffi.Pointer<objc.ObjCSelector>,
+        )
+      >
+    >()
+    .asFunction<
+      int Function(
+        ffi.Pointer<objc.ObjCObjectImpl>,
+        ffi.Pointer<objc.ObjCSelector>,
       )
     >();
 final _objc_msgSend_mpxix1 = objc.msgSendPointer
@@ -10029,47 +10493,6 @@ final _objc_msgSend_sgzf6q = objc.msgSendPointer
         int,
       )
     >();
-final _objc_msgSend_svuiq1 = objc.msgSendPointer
-    .cast<
-      ffi.NativeFunction<
-        ffi.Pointer<objc.ObjCObjectImpl> Function(
-          ffi.Pointer<objc.ObjCObjectImpl>,
-          ffi.Pointer<objc.ObjCSelector>,
-          ffi.Pointer<objc.ObjCObjectImpl>,
-          ffi.Pointer<objc.ObjCObjectImpl>,
-          ffi.Pointer<objc.ObjCObjectImpl>,
-          ffi.Pointer<objc.ObjCObjectImpl>,
-          ffi.Pointer<objc.ObjCObjectImpl>,
-          ffi.Bool,
-          ffi.Double,
-          ffi.Double,
-          ffi.Double,
-          ffi.Bool,
-          ffi.Bool,
-          ffi.Double,
-          ffi.Pointer<objc.ObjCObjectImpl>,
-        )
-      >
-    >()
-    .asFunction<
-      ffi.Pointer<objc.ObjCObjectImpl> Function(
-        ffi.Pointer<objc.ObjCObjectImpl>,
-        ffi.Pointer<objc.ObjCSelector>,
-        ffi.Pointer<objc.ObjCObjectImpl>,
-        ffi.Pointer<objc.ObjCObjectImpl>,
-        ffi.Pointer<objc.ObjCObjectImpl>,
-        ffi.Pointer<objc.ObjCObjectImpl>,
-        ffi.Pointer<objc.ObjCObjectImpl>,
-        bool,
-        double,
-        double,
-        double,
-        bool,
-        bool,
-        double,
-        ffi.Pointer<objc.ObjCObjectImpl>,
-      )
-    >();
 final _objc_msgSend_ujm1m8 = objc.msgSendPointer
     .cast<
       ffi.NativeFunction<
@@ -10174,59 +10597,6 @@ final _objc_msgSend_xw2lbc = objc.msgSendPointer
         ffi.Pointer<objc.ObjCSelector>,
       )
     >();
-final _objc_msgSend_zzyapv = objc.msgSendPointer
-    .cast<
-      ffi.NativeFunction<
-        ffi.Pointer<objc.ObjCObjectImpl> Function(
-          ffi.Pointer<objc.ObjCObjectImpl>,
-          ffi.Pointer<objc.ObjCSelector>,
-          ffi.Long,
-          ffi.Long,
-          ffi.Long,
-          ffi.Bool,
-          ffi.Bool,
-          ffi.Bool,
-          ffi.Bool,
-          ffi.Bool,
-          ffi.Long,
-          ffi.Bool,
-          ffi.Bool,
-          ffi.Bool,
-          ffi.Bool,
-          ffi.Bool,
-          ffi.Pointer<objc.ObjCObjectImpl>,
-          ffi.Pointer<objc.ObjCObjectImpl>,
-          ffi.Pointer<objc.ObjCObjectImpl>,
-          ffi.Pointer<objc.ObjCObjectImpl>,
-          ffi.Pointer<objc.ObjCObjectImpl>,
-        )
-      >
-    >()
-    .asFunction<
-      ffi.Pointer<objc.ObjCObjectImpl> Function(
-        ffi.Pointer<objc.ObjCObjectImpl>,
-        ffi.Pointer<objc.ObjCSelector>,
-        int,
-        int,
-        int,
-        bool,
-        bool,
-        bool,
-        bool,
-        bool,
-        int,
-        bool,
-        bool,
-        bool,
-        bool,
-        bool,
-        ffi.Pointer<objc.ObjCObjectImpl>,
-        ffi.Pointer<objc.ObjCObjectImpl>,
-        ffi.Pointer<objc.ObjCObjectImpl>,
-        ffi.Pointer<objc.ObjCObjectImpl>,
-        ffi.Pointer<objc.ObjCObjectImpl>,
-      )
-    >();
 @ffi.Native<ffi.Pointer<objc.ObjCProtocolImpl> Function()>(
   symbol: '_19nu2e9_MapKitFlutterApiBridge',
 )
@@ -10261,10 +10631,14 @@ late final _sel_categories = objc.registerName("categories");
 late final _sel_center = objc.registerName("center");
 late final _sel_centerCoordinate = objc.registerName("centerCoordinate");
 late final _sel_circles = objc.registerName("circles");
+late final _sel_clusterConsumesTapEvents = objc.registerName(
+  "clusterConsumesTapEvents",
+);
 late final _sel_clusteringIdentifier = objc.registerName(
   "clusteringIdentifier",
 );
 late final _sel_code = objc.registerName("code");
+late final _sel_collisionMode = objc.registerName("collisionMode");
 late final _sel_configuration = objc.registerName("configuration");
 late final _sel_conformsToProtocol_ = objc.registerName("conformsToProtocol:");
 late final _sel_consumeTapEvents = objc.registerName("consumeTapEvents");
@@ -10279,6 +10653,7 @@ late final _sel_data = objc.registerName("data");
 late final _sel_deselectAnnotationWithAnnotationId_wrappedError_ = objc
     .registerName("deselectAnnotationWithAnnotationId:wrappedError:");
 late final _sel_details = objc.registerName("details");
+late final _sel_displayPriority = objc.registerName("displayPriority");
 late final _sel_disposeWithWrappedError_ = objc.registerName(
   "disposeWithWrappedError:",
 );
@@ -10321,9 +10696,9 @@ late final _sel_initWithId_center_radius_fillColorArgb_strokeColorArgb_lineWidth
     objc.registerName(
       "initWithId:center:radius:fillColorArgb:strokeColorArgb:lineWidth:zIndex:isHidden:consumeTapEvents:level:",
     );
-late final _sel_initWithId_coordinate_icon_title_subtitle_calloutConsumesTapEvents_alpha_anchorPointX_anchorPointY_isDraggable_isHidden_zPriority_clusteringIdentifier_ =
+late final _sel_initWithId_coordinate_icon_title_subtitle_calloutConsumesTapEvents_consumeTapEvents_isEnabled_alpha_anchorPointX_anchorPointY_isDraggable_isHidden_zPriority_clusteringIdentifier_collisionMode_displayPriority_spokenLabel_ =
     objc.registerName(
-      "initWithId:coordinate:icon:title:subtitle:calloutConsumesTapEvents:alpha:anchorPointX:anchorPointY:isDraggable:isHidden:zPriority:clusteringIdentifier:",
+      "initWithId:coordinate:icon:title:subtitle:calloutConsumesTapEvents:consumeTapEvents:isEnabled:alpha:anchorPointX:anchorPointY:isDraggable:isHidden:zPriority:clusteringIdentifier:collisionMode:displayPriority:spokenLabel:",
     );
 late final _sel_initWithId_coordinates_interiorPolygons_fillColorArgb_strokeColorArgb_lineWidth_zIndex_isHidden_consumeTapEvents_level_ =
     objc.registerName(
@@ -10341,9 +10716,9 @@ late final _sel_initWithInitialCamera_configuration_annotations_polylines_polygo
     objc.registerName(
       "initWithInitialCamera:configuration:annotations:polylines:polygons:circles:",
     );
-late final _sel_initWithKind_emphasisStyle_elevationStyle_showsTraffic_showsCompass_showsScale_showsUserLocation_showsUserTrackingButton_userTrackingMode_insetsLayoutMarginsFromSafeArea_isRotateEnabled_isScrollEnabled_isZoomEnabled_isPitchEnabled_selectableMapFeatures_pointOfInterestFilter_cameraZoomRange_cameraBoundary_layoutMargins_ =
+late final _sel_initWithKind_emphasisStyle_elevationStyle_showsTraffic_showsCompass_showsScale_showsUserLocation_showsUserTrackingButton_userTrackingMode_insetsLayoutMarginsFromSafeArea_isRotateEnabled_isScrollEnabled_isZoomEnabled_isPitchEnabled_clusterConsumesTapEvents_selectableMapFeatures_pointOfInterestFilter_cameraZoomRange_cameraBoundary_layoutMargins_ =
     objc.registerName(
-      "initWithKind:emphasisStyle:elevationStyle:showsTraffic:showsCompass:showsScale:showsUserLocation:showsUserTrackingButton:userTrackingMode:insetsLayoutMarginsFromSafeArea:isRotateEnabled:isScrollEnabled:isZoomEnabled:isPitchEnabled:selectableMapFeatures:pointOfInterestFilter:cameraZoomRange:cameraBoundary:layoutMargins:",
+      "initWithKind:emphasisStyle:elevationStyle:showsTraffic:showsCompass:showsScale:showsUserLocation:showsUserTrackingButton:userTrackingMode:insetsLayoutMarginsFromSafeArea:isRotateEnabled:isScrollEnabled:isZoomEnabled:isPitchEnabled:clusterConsumesTapEvents:selectableMapFeatures:pointOfInterestFilter:cameraZoomRange:cameraBoundary:layoutMargins:",
     );
 late final _sel_initWithLatitudeDelta_longitudeDelta_ = objc.registerName(
   "initWithLatitudeDelta:longitudeDelta:",
@@ -10384,6 +10759,7 @@ late final _sel_interiorPolygons = objc.registerName("interiorPolygons");
 late final _sel_isAnnotationSelectedWithAnnotationId_wrappedError_ = objc
     .registerName("isAnnotationSelectedWithAnnotationId:wrappedError:");
 late final _sel_isDraggable = objc.registerName("isDraggable");
+late final _sel_isEnabled = objc.registerName("isEnabled");
 late final _sel_isEqual_ = objc.registerName("isEqual:");
 late final _sel_isGeodesic = objc.registerName("isGeodesic");
 late final _sel_isHidden = objc.registerName("isHidden");
@@ -10429,6 +10805,9 @@ late final _sel_onAnnotationDragStartWithAnnotationId_pigeonVar_args_error_ =
 late final _sel_onAnnotationSelectWithAnnotationId_error_ = objc.registerName(
   "onAnnotationSelectWithAnnotationId:error:",
 );
+late final _sel_onAnnotationTapWithAnnotationId_error_ = objc.registerName(
+  "onAnnotationTapWithAnnotationId:error:",
+);
 late final _sel_onCalloutTapWithAnnotationId_error_ = objc.registerName(
   "onCalloutTapWithAnnotationId:error:",
 );
@@ -10443,6 +10822,9 @@ late final _sel_onCameraMoveWithPigeonVar_args_error_ = objc.registerName(
 );
 late final _sel_onCircleTapWithCircleId_error_ = objc.registerName(
   "onCircleTapWithCircleId:error:",
+);
+late final _sel_onClusterTapWithPigeonVar_args_error_ = objc.registerName(
+  "onClusterTapWithPigeonVar_args:error:",
 );
 late final _sel_onDidFailLoadingMapWithError_error_ = objc.registerName(
   "onDidFailLoadingMapWithError:error:",
@@ -10517,10 +10899,14 @@ late final _sel_setCenterWithAnimated_pigeonVar_args_wrappedError_ = objc
     .registerName("setCenterWithAnimated:pigeonVar_args:wrappedError:");
 late final _sel_setCenter_ = objc.registerName("setCenter:");
 late final _sel_setCircles_ = objc.registerName("setCircles:");
+late final _sel_setClusterConsumesTapEvents_ = objc.registerName(
+  "setClusterConsumesTapEvents:",
+);
 late final _sel_setClusteringIdentifier_ = objc.registerName(
   "setClusteringIdentifier:",
 );
 late final _sel_setCode_ = objc.registerName("setCode:");
+late final _sel_setCollisionMode_ = objc.registerName("setCollisionMode:");
 late final _sel_setConfiguration_ = objc.registerName("setConfiguration:");
 late final _sel_setConsumeTapEvents_ = objc.registerName(
   "setConsumeTapEvents:",
@@ -10528,6 +10914,7 @@ late final _sel_setConsumeTapEvents_ = objc.registerName(
 late final _sel_setCoordinate_ = objc.registerName("setCoordinate:");
 late final _sel_setCoordinates_ = objc.registerName("setCoordinates:");
 late final _sel_setDetails_ = objc.registerName("setDetails:");
+late final _sel_setDisplayPriority_ = objc.registerName("setDisplayPriority:");
 late final _sel_setDistance_ = objc.registerName("setDistance:");
 late final _sel_setElevationStyle_ = objc.registerName("setElevationStyle:");
 late final _sel_setEmphasisStyle_ = objc.registerName("setEmphasisStyle:");
@@ -10554,6 +10941,7 @@ late final _sel_setInteriorPolygons_ = objc.registerName(
   "setInteriorPolygons:",
 );
 late final _sel_setIsDraggable_ = objc.registerName("setIsDraggable:");
+late final _sel_setIsEnabled_ = objc.registerName("setIsEnabled:");
 late final _sel_setIsGeodesic_ = objc.registerName("setIsGeodesic:");
 late final _sel_setIsHidden_ = objc.registerName("setIsHidden:");
 late final _sel_setIsPitchEnabled_ = objc.registerName("setIsPitchEnabled:");
@@ -10617,6 +11005,7 @@ late final _sel_setShowsUserTrackingButton_ = objc.registerName(
   "setShowsUserTrackingButton:",
 );
 late final _sel_setSpan_ = objc.registerName("setSpan:");
+late final _sel_setSpokenLabel_ = objc.registerName("setSpokenLabel:");
 late final _sel_setStrokeColorArgb_ = objc.registerName("setStrokeColorArgb:");
 late final _sel_setSubtitle_ = objc.registerName("setSubtitle:");
 late final _sel_setTileSize_ = objc.registerName("setTileSize:");
@@ -10644,6 +11033,7 @@ late final _sel_showsUserTrackingButton = objc.registerName(
   "showsUserTrackingButton",
 );
 late final _sel_span = objc.registerName("span");
+late final _sel_spokenLabel = objc.registerName("spokenLabel");
 late final _sel_strokeColorArgb = objc.registerName("strokeColorArgb");
 late final _sel_subtitle = objc.registerName("subtitle");
 late final _sel_takeSnapshotWithPigeonVar_args_wrappedError_completionHandler_ =

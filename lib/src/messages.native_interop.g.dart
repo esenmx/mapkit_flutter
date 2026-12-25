@@ -76,6 +76,10 @@ class _PigeonFfiCodec {
         return PigeonInternalPlatformAnnotationIconTypeNativeInterop.fromNSNumber(
           numValue,
         );
+      } else if (type == PlatformAnnotationViewCollisionMode) {
+        return PigeonInternalPlatformAnnotationViewCollisionModeNativeInterop.fromNSNumber(
+          numValue,
+        );
       } else if (type == PlatformMapFeatureType) {
         return PigeonInternalPlatformMapFeatureTypeNativeInterop.fromNSNumber(
           numValue,
@@ -534,6 +538,10 @@ Object? _convertNumberWrapperToDart(ffi_bridge.MessagesNumberWrapper value) {
         value.number,
       );
     case 15:
+      return PigeonInternalPlatformAnnotationViewCollisionModeNativeInterop.fromNSNumber(
+        value.number,
+      );
+    case 16:
       return PigeonInternalPlatformMapFeatureTypeNativeInterop.fromNSNumber(
         value.number,
       );
@@ -614,10 +622,15 @@ ffi_bridge.MessagesNumberWrapper _convertToFfiNumberWrapper(Object value) {
         value.toNSNumber(),
         type: 14,
       );
-    case PlatformMapFeatureType _:
+    case PlatformAnnotationViewCollisionMode _:
       return ffi_bridge.MessagesNumberWrapper.alloc().initWithNumber(
         value.toNSNumber(),
         type: 15,
+      );
+    case PlatformMapFeatureType _:
+      return ffi_bridge.MessagesNumberWrapper.alloc().initWithNumber(
+        value.toNSNumber(),
+        type: 16,
       );
     default:
       throw ArgumentError.value(value);
@@ -811,6 +824,19 @@ extension PigeonInternalPlatformAnnotationIconTypeNativeInterop
   }
 }
 
+extension PigeonInternalPlatformAnnotationViewCollisionModeNativeInterop
+    on PlatformAnnotationViewCollisionMode {
+  NSNumber toNSNumber() {
+    return NSNumber.alloc().initWithLong(index);
+  }
+
+  static PlatformAnnotationViewCollisionMode? fromNSNumber(NSNumber? ffiEnum) {
+    return ffiEnum == null
+        ? null
+        : PlatformAnnotationViewCollisionMode.values[ffiEnum.intValue];
+  }
+}
+
 extension PigeonInternalPlatformMapFeatureTypeNativeInterop
     on PlatformMapFeatureType {
   NSNumber toNSNumber() {
@@ -996,6 +1022,8 @@ extension PigeonInternalPlatformAnnotationNativeInterop on PlatformAnnotation {
       title: _PigeonFfiCodec.writeValue<NSString?>(title),
       subtitle: _PigeonFfiCodec.writeValue<NSString?>(subtitle),
       calloutConsumesTapEvents: calloutConsumesTapEvents,
+      consumeTapEvents: consumeTapEvents,
+      isEnabled: isEnabled,
       alpha: alpha,
       anchorPointX: anchorPointX,
       anchorPointY: anchorPointY,
@@ -1005,6 +1033,11 @@ extension PigeonInternalPlatformAnnotationNativeInterop on PlatformAnnotation {
       clusteringIdentifier: _PigeonFfiCodec.writeValue<NSString?>(
         clusteringIdentifier,
       ),
+      collisionMode: ffi_bridge
+          .PlatformAnnotationViewCollisionMode
+          .values[collisionMode.index],
+      displayPriority: _PigeonFfiCodec.writeValue<NSNumber?>(displayPriority),
+      spokenLabel: _PigeonFfiCodec.writeValue<NSString?>(spokenLabel),
     );
   }
 
@@ -1024,6 +1057,8 @@ extension PigeonInternalPlatformAnnotationNativeInterop on PlatformAnnotation {
             title: ffiClass.title?.toDartString(),
             subtitle: ffiClass.subtitle?.toDartString(),
             calloutConsumesTapEvents: ffiClass.calloutConsumesTapEvents,
+            consumeTapEvents: ffiClass.consumeTapEvents,
+            isEnabled: ffiClass.isEnabled,
             alpha: ffiClass.alpha,
             anchorPointX: ffiClass.anchorPointX,
             anchorPointY: ffiClass.anchorPointY,
@@ -1031,6 +1066,10 @@ extension PigeonInternalPlatformAnnotationNativeInterop on PlatformAnnotation {
             isHidden: ffiClass.isHidden,
             zPriority: ffiClass.zPriority,
             clusteringIdentifier: ffiClass.clusteringIdentifier?.toDartString(),
+            collisionMode: PlatformAnnotationViewCollisionMode
+                .values[ffiClass.collisionMode.index],
+            displayPriority: ffiClass.displayPriority?.doubleValue,
+            spokenLabel: ffiClass.spokenLabel?.toDartString(),
           );
   }
 }
@@ -1275,6 +1314,7 @@ extension PigeonInternalPlatformMapConfigurationNativeInterop
       isScrollEnabled: isScrollEnabled,
       isZoomEnabled: isZoomEnabled,
       isPitchEnabled: isPitchEnabled,
+      clusterConsumesTapEvents: clusterConsumesTapEvents,
       selectableMapFeatures: _PigeonFfiCodec.writeValue<NSMutableArray>(
         selectableMapFeatures,
       ),
@@ -1309,6 +1349,7 @@ extension PigeonInternalPlatformMapConfigurationNativeInterop
             isScrollEnabled: ffiClass.isScrollEnabled,
             isZoomEnabled: ffiClass.isZoomEnabled,
             isPitchEnabled: ffiClass.isPitchEnabled,
+            clusterConsumesTapEvents: ffiClass.clusterConsumesTapEvents,
             selectableMapFeatures:
                 (_PigeonFfiCodec.readValue(
                           ffiClass.selectableMapFeatures,
@@ -1518,10 +1559,17 @@ class _MapKitHostApiForNativeInterop implements MapKitHostApiForNativeInterop {
   }
 
   @override
-  void setRegion(PlatformCoordinateRegion region, bool animated) {
+  void setRegion(
+    PlatformCoordinateRegion region,
+    PlatformEdgeInsets edgePadding,
+    bool animated,
+  ) {
     if (_ffiApi != null) {
       final pigeonVar_error = ffi_bridge.MapKitHostError();
-      final NSData pigeonVar_args = _PigeonFfiBuffers.encode(<Object?>[region]);
+      final NSData pigeonVar_args = _PigeonFfiBuffers.encode(<Object?>[
+        region,
+        edgePadding,
+      ]);
       _ffiApi.setRegionWithAnimated(
         animated,
         pigeonVar_args: pigeonVar_args,
@@ -2041,6 +2089,42 @@ final class _MapKitFlutterApiRegistrar {
             try {
               pigeonVar_dartApi.onAnnotationDeselect(
                 arg_annotationId.toDartString(),
+              );
+              return;
+            } catch (e) {
+              _reportFfiError(errorOut, e);
+              return;
+            }
+          });
+      ffi_bridge
+          .MapKitFlutterApiBridge$Builder
+          .onAnnotationTapWithAnnotationId_error_
+          .implement(builder, (
+            NSString arg_annotationId,
+            ffi_bridge.MapKitHostError errorOut,
+          ) {
+            try {
+              pigeonVar_dartApi.onAnnotationTap(
+                arg_annotationId.toDartString(),
+              );
+              return;
+            } catch (e) {
+              _reportFfiError(errorOut, e);
+              return;
+            }
+          });
+      ffi_bridge
+          .MapKitFlutterApiBridge$Builder
+          .onClusterTapWithPigeonVar_args_error_
+          .implement(builder, (
+            NSData pigeonVar_args,
+            ffi_bridge.MapKitHostError errorOut,
+          ) {
+            try {
+              final List<Object?> pigeonVar_decodedArgs =
+                  _PigeonFfiBuffers.decode(pigeonVar_args)! as List<Object?>;
+              pigeonVar_dartApi.onClusterTap(
+                (pigeonVar_decodedArgs[0]! as List<Object?>).cast<String>(),
               );
               return;
             } catch (e) {

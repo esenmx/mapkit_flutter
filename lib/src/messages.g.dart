@@ -342,6 +342,23 @@ enum PlatformMapFeatureOptions {
 
 enum PlatformAnnotationIconType { marker, image }
 
+/// The shape MapKit uses to tell whether an annotation collides with others
+/// (`MKAnnotationView.CollisionMode`).
+/// See: https://developer.apple.com/documentation/mapkit/mkannotationview/collisionmode-swift.enum
+enum PlatformAnnotationViewCollisionMode {
+  /// MapKit's own choice for this kind of annotation. Default.
+  automatic,
+
+  /// The whole rectangle of the annotation view.
+  rectangle,
+
+  /// A circle inscribed in the rectangle of the annotation view.
+  circle,
+
+  /// Collides with nothing.
+  none,
+}
+
 /// MKMapFeatureAnnotation.FeatureType.
 enum PlatformMapFeatureType { pointOfInterest, territory, physicalFeature }
 
@@ -746,6 +763,8 @@ class PlatformAnnotation {
     this.title,
     this.subtitle,
     required this.calloutConsumesTapEvents,
+    required this.consumeTapEvents,
+    required this.isEnabled,
     required this.alpha,
     required this.anchorPointX,
     required this.anchorPointY,
@@ -753,6 +772,9 @@ class PlatformAnnotation {
     required this.isHidden,
     required this.zPriority,
     this.clusteringIdentifier,
+    required this.collisionMode,
+    this.displayPriority,
+    this.spokenLabel,
   });
 
   String id;
@@ -766,6 +788,10 @@ class PlatformAnnotation {
   String? subtitle;
 
   bool calloutConsumesTapEvents;
+
+  bool consumeTapEvents;
+
+  bool isEnabled;
 
   double alpha;
 
@@ -781,6 +807,16 @@ class PlatformAnnotation {
 
   String? clusteringIdentifier;
 
+  PlatformAnnotationViewCollisionMode collisionMode;
+
+  /// `MKAnnotationView.displayPriority`; null keeps MapKit's default.
+  double? displayPriority;
+
+  /// `accessibilityLabel` in the public API. Pigeon generates an `NSObject`
+  /// subclass from this class, and UIKit already declares that name on every
+  /// `NSObject`.
+  String? spokenLabel;
+
   List<Object?> _toList() {
     return <Object?>[
       id,
@@ -789,6 +825,8 @@ class PlatformAnnotation {
       title,
       subtitle,
       calloutConsumesTapEvents,
+      consumeTapEvents,
+      isEnabled,
       alpha,
       anchorPointX,
       anchorPointY,
@@ -796,6 +834,9 @@ class PlatformAnnotation {
       isHidden,
       zPriority,
       clusteringIdentifier,
+      collisionMode,
+      displayPriority,
+      spokenLabel,
     ];
   }
 
@@ -812,13 +853,18 @@ class PlatformAnnotation {
       title: result[3] as String?,
       subtitle: result[4] as String?,
       calloutConsumesTapEvents: result[5]! as bool,
-      alpha: result[6]! as double,
-      anchorPointX: result[7]! as double,
-      anchorPointY: result[8]! as double,
-      isDraggable: result[9]! as bool,
-      isHidden: result[10]! as bool,
-      zPriority: result[11]! as double,
-      clusteringIdentifier: result[12] as String?,
+      consumeTapEvents: result[6]! as bool,
+      isEnabled: result[7]! as bool,
+      alpha: result[8]! as double,
+      anchorPointX: result[9]! as double,
+      anchorPointY: result[10]! as double,
+      isDraggable: result[11]! as bool,
+      isHidden: result[12]! as bool,
+      zPriority: result[13]! as double,
+      clusteringIdentifier: result[14] as String?,
+      collisionMode: result[15]! as PlatformAnnotationViewCollisionMode,
+      displayPriority: result[16] as double?,
+      spokenLabel: result[17] as String?,
     );
   }
 
@@ -837,13 +883,18 @@ class PlatformAnnotation {
         _deepEquals(title, other.title) &&
         _deepEquals(subtitle, other.subtitle) &&
         _deepEquals(calloutConsumesTapEvents, other.calloutConsumesTapEvents) &&
+        _deepEquals(consumeTapEvents, other.consumeTapEvents) &&
+        _deepEquals(isEnabled, other.isEnabled) &&
         _deepEquals(alpha, other.alpha) &&
         _deepEquals(anchorPointX, other.anchorPointX) &&
         _deepEquals(anchorPointY, other.anchorPointY) &&
         _deepEquals(isDraggable, other.isDraggable) &&
         _deepEquals(isHidden, other.isHidden) &&
         _deepEquals(zPriority, other.zPriority) &&
-        _deepEquals(clusteringIdentifier, other.clusteringIdentifier);
+        _deepEquals(clusteringIdentifier, other.clusteringIdentifier) &&
+        _deepEquals(collisionMode, other.collisionMode) &&
+        _deepEquals(displayPriority, other.displayPriority) &&
+        _deepEquals(spokenLabel, other.spokenLabel);
   }
 
   @override
@@ -852,7 +903,7 @@ class PlatformAnnotation {
 
   @override
   String toString() {
-    return 'PlatformAnnotation(id: $id, coordinate: $coordinate, icon: $icon, title: $title, subtitle: $subtitle, calloutConsumesTapEvents: $calloutConsumesTapEvents, alpha: $alpha, anchorPointX: $anchorPointX, anchorPointY: $anchorPointY, isDraggable: $isDraggable, isHidden: $isHidden, zPriority: $zPriority, clusteringIdentifier: $clusteringIdentifier)';
+    return 'PlatformAnnotation(id: $id, coordinate: $coordinate, icon: $icon, title: $title, subtitle: $subtitle, calloutConsumesTapEvents: $calloutConsumesTapEvents, consumeTapEvents: $consumeTapEvents, isEnabled: $isEnabled, alpha: $alpha, anchorPointX: $anchorPointX, anchorPointY: $anchorPointY, isDraggable: $isDraggable, isHidden: $isHidden, zPriority: $zPriority, clusteringIdentifier: $clusteringIdentifier, collisionMode: $collisionMode, displayPriority: $displayPriority, spokenLabel: $spokenLabel)';
   }
 }
 
@@ -1388,6 +1439,7 @@ class PlatformMapConfiguration {
     required this.isScrollEnabled,
     required this.isZoomEnabled,
     required this.isPitchEnabled,
+    required this.clusterConsumesTapEvents,
     required this.selectableMapFeatures,
     this.pointOfInterestFilter,
     this.cameraZoomRange,
@@ -1423,6 +1475,8 @@ class PlatformMapConfiguration {
 
   bool isPitchEnabled;
 
+  bool clusterConsumesTapEvents;
+
   List<PlatformMapFeatureOptions> selectableMapFeatures;
 
   PlatformPointOfInterestFilter? pointOfInterestFilter;
@@ -1449,6 +1503,7 @@ class PlatformMapConfiguration {
       isScrollEnabled,
       isZoomEnabled,
       isPitchEnabled,
+      clusterConsumesTapEvents,
       selectableMapFeatures,
       pointOfInterestFilter,
       cameraZoomRange,
@@ -1478,12 +1533,13 @@ class PlatformMapConfiguration {
       isScrollEnabled: result[11]! as bool,
       isZoomEnabled: result[12]! as bool,
       isPitchEnabled: result[13]! as bool,
-      selectableMapFeatures: (result[14]! as List<Object?>)
+      clusterConsumesTapEvents: result[14]! as bool,
+      selectableMapFeatures: (result[15]! as List<Object?>)
           .cast<PlatformMapFeatureOptions>(),
-      pointOfInterestFilter: result[15] as PlatformPointOfInterestFilter?,
-      cameraZoomRange: result[16] as PlatformCameraZoomRange?,
-      cameraBoundary: result[17] as PlatformCoordinateRegion?,
-      layoutMargins: result[18] as PlatformEdgeInsets?,
+      pointOfInterestFilter: result[16] as PlatformPointOfInterestFilter?,
+      cameraZoomRange: result[17] as PlatformCameraZoomRange?,
+      cameraBoundary: result[18] as PlatformCoordinateRegion?,
+      layoutMargins: result[19] as PlatformEdgeInsets?,
     );
   }
 
@@ -1514,6 +1570,7 @@ class PlatformMapConfiguration {
         _deepEquals(isScrollEnabled, other.isScrollEnabled) &&
         _deepEquals(isZoomEnabled, other.isZoomEnabled) &&
         _deepEquals(isPitchEnabled, other.isPitchEnabled) &&
+        _deepEquals(clusterConsumesTapEvents, other.clusterConsumesTapEvents) &&
         _deepEquals(selectableMapFeatures, other.selectableMapFeatures) &&
         _deepEquals(pointOfInterestFilter, other.pointOfInterestFilter) &&
         _deepEquals(cameraZoomRange, other.cameraZoomRange) &&
@@ -1527,7 +1584,7 @@ class PlatformMapConfiguration {
 
   @override
   String toString() {
-    return 'PlatformMapConfiguration(kind: $kind, emphasisStyle: $emphasisStyle, elevationStyle: $elevationStyle, showsTraffic: $showsTraffic, showsCompass: $showsCompass, showsScale: $showsScale, showsUserLocation: $showsUserLocation, showsUserTrackingButton: $showsUserTrackingButton, userTrackingMode: $userTrackingMode, insetsLayoutMarginsFromSafeArea: $insetsLayoutMarginsFromSafeArea, isRotateEnabled: $isRotateEnabled, isScrollEnabled: $isScrollEnabled, isZoomEnabled: $isZoomEnabled, isPitchEnabled: $isPitchEnabled, selectableMapFeatures: $selectableMapFeatures, pointOfInterestFilter: $pointOfInterestFilter, cameraZoomRange: $cameraZoomRange, cameraBoundary: $cameraBoundary, layoutMargins: $layoutMargins)';
+    return 'PlatformMapConfiguration(kind: $kind, emphasisStyle: $emphasisStyle, elevationStyle: $elevationStyle, showsTraffic: $showsTraffic, showsCompass: $showsCompass, showsScale: $showsScale, showsUserLocation: $showsUserLocation, showsUserTrackingButton: $showsUserTrackingButton, userTrackingMode: $userTrackingMode, insetsLayoutMarginsFromSafeArea: $insetsLayoutMarginsFromSafeArea, isRotateEnabled: $isRotateEnabled, isScrollEnabled: $isScrollEnabled, isZoomEnabled: $isZoomEnabled, isPitchEnabled: $isPitchEnabled, clusterConsumesTapEvents: $clusterConsumesTapEvents, selectableMapFeatures: $selectableMapFeatures, pointOfInterestFilter: $pointOfInterestFilter, cameraZoomRange: $cameraZoomRange, cameraBoundary: $cameraBoundary, layoutMargins: $layoutMargins)';
   }
 }
 
@@ -1766,62 +1823,65 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is PlatformAnnotationIconType) {
       buffer.putUint8(139);
       writeValue(buffer, value.index);
-    } else if (value is PlatformMapFeatureType) {
+    } else if (value is PlatformAnnotationViewCollisionMode) {
       buffer.putUint8(140);
       writeValue(buffer, value.index);
-    } else if (value is PlatformCoordinate) {
+    } else if (value is PlatformMapFeatureType) {
       buffer.putUint8(141);
-      writeValue(buffer, value.encode());
-    } else if (value is PlatformCoordinateSpan) {
+      writeValue(buffer, value.index);
+    } else if (value is PlatformCoordinate) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCoordinateRegion) {
+    } else if (value is PlatformCoordinateSpan) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformMapCamera) {
+    } else if (value is PlatformCoordinateRegion) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPoint) {
+    } else if (value is PlatformMapCamera) {
       buffer.putUint8(145);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformEdgeInsets) {
+    } else if (value is PlatformPoint) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformAnnotationIcon) {
+    } else if (value is PlatformEdgeInsets) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformAnnotation) {
+    } else if (value is PlatformAnnotationIcon) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPolyline) {
+    } else if (value is PlatformAnnotation) {
       buffer.putUint8(149);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPolygon) {
+    } else if (value is PlatformPolyline) {
       buffer.putUint8(150);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCircle) {
+    } else if (value is PlatformPolygon) {
       buffer.putUint8(151);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformTileOverlay) {
+    } else if (value is PlatformCircle) {
       buffer.putUint8(152);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformPointOfInterestFilter) {
+    } else if (value is PlatformTileOverlay) {
       buffer.putUint8(153);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformCameraZoomRange) {
+    } else if (value is PlatformPointOfInterestFilter) {
       buffer.putUint8(154);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformMapConfiguration) {
+    } else if (value is PlatformCameraZoomRange) {
       buffer.putUint8(155);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformSnapshotOptions) {
+    } else if (value is PlatformMapConfiguration) {
       buffer.putUint8(156);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformMapViewCreationParams) {
+    } else if (value is PlatformSnapshotOptions) {
       buffer.putUint8(157);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformMapFeature) {
+    } else if (value is PlatformMapViewCreationParams) {
       buffer.putUint8(158);
+      writeValue(buffer, value.encode());
+    } else if (value is PlatformMapFeature) {
+      buffer.putUint8(159);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -1868,42 +1928,47 @@ class _PigeonCodec extends StandardMessageCodec {
         return value == null ? null : PlatformAnnotationIconType.values[value];
       case 140:
         final value = readValue(buffer) as int?;
-        return value == null ? null : PlatformMapFeatureType.values[value];
+        return value == null
+            ? null
+            : PlatformAnnotationViewCollisionMode.values[value];
       case 141:
-        return PlatformCoordinate.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : PlatformMapFeatureType.values[value];
       case 142:
-        return PlatformCoordinateSpan.decode(readValue(buffer)!);
+        return PlatformCoordinate.decode(readValue(buffer)!);
       case 143:
-        return PlatformCoordinateRegion.decode(readValue(buffer)!);
+        return PlatformCoordinateSpan.decode(readValue(buffer)!);
       case 144:
-        return PlatformMapCamera.decode(readValue(buffer)!);
+        return PlatformCoordinateRegion.decode(readValue(buffer)!);
       case 145:
-        return PlatformPoint.decode(readValue(buffer)!);
+        return PlatformMapCamera.decode(readValue(buffer)!);
       case 146:
-        return PlatformEdgeInsets.decode(readValue(buffer)!);
+        return PlatformPoint.decode(readValue(buffer)!);
       case 147:
-        return PlatformAnnotationIcon.decode(readValue(buffer)!);
+        return PlatformEdgeInsets.decode(readValue(buffer)!);
       case 148:
-        return PlatformAnnotation.decode(readValue(buffer)!);
+        return PlatformAnnotationIcon.decode(readValue(buffer)!);
       case 149:
-        return PlatformPolyline.decode(readValue(buffer)!);
+        return PlatformAnnotation.decode(readValue(buffer)!);
       case 150:
-        return PlatformPolygon.decode(readValue(buffer)!);
+        return PlatformPolyline.decode(readValue(buffer)!);
       case 151:
-        return PlatformCircle.decode(readValue(buffer)!);
+        return PlatformPolygon.decode(readValue(buffer)!);
       case 152:
-        return PlatformTileOverlay.decode(readValue(buffer)!);
+        return PlatformCircle.decode(readValue(buffer)!);
       case 153:
-        return PlatformPointOfInterestFilter.decode(readValue(buffer)!);
+        return PlatformTileOverlay.decode(readValue(buffer)!);
       case 154:
-        return PlatformCameraZoomRange.decode(readValue(buffer)!);
+        return PlatformPointOfInterestFilter.decode(readValue(buffer)!);
       case 155:
-        return PlatformMapConfiguration.decode(readValue(buffer)!);
+        return PlatformCameraZoomRange.decode(readValue(buffer)!);
       case 156:
-        return PlatformSnapshotOptions.decode(readValue(buffer)!);
+        return PlatformMapConfiguration.decode(readValue(buffer)!);
       case 157:
-        return PlatformMapViewCreationParams.decode(readValue(buffer)!);
+        return PlatformSnapshotOptions.decode(readValue(buffer)!);
       case 158:
+        return PlatformMapViewCreationParams.decode(readValue(buffer)!);
+      case 159:
         return PlatformMapFeature.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -1936,7 +2001,11 @@ abstract class MapKitHostApiForNativeInterop {
 
   void setCamera(PlatformMapCamera camera, bool animated);
 
-  void setRegion(PlatformCoordinateRegion region, bool animated);
+  void setRegion(
+    PlatformCoordinateRegion region,
+    PlatformEdgeInsets edgePadding,
+    bool animated,
+  );
 
   void setCenter(PlatformCoordinate coordinate, bool animated);
 
@@ -2093,10 +2162,16 @@ class MapKitHostApi {
     );
   }
 
-  /// `MKMapView.setRegion(_:animated:)`.
-  Future<void> setRegion(PlatformCoordinateRegion region, bool animated) async {
+  /// `MKMapView.setRegion(_:animated:)`, or
+  /// `MKMapView.setVisibleMapRect(_:edgePadding:animated:)` when an edge of
+  /// [edgePadding] isn't zero. Throws: `invalid-argument`.
+  Future<void> setRegion(
+    PlatformCoordinateRegion region,
+    PlatformEdgeInsets edgePadding,
+    bool animated,
+  ) async {
     if (_nativeInteropApi != null) {
-      return _nativeInteropApi.setRegion(region, animated);
+      return _nativeInteropApi.setRegion(region, edgePadding, animated);
     }
     final pigeonVar_channelName =
         'dev.flutter.pigeon.mapkit_flutter.MapKitHostApi.setRegion$pigeonVar_messageChannelSuffix';
@@ -2106,7 +2181,7 @@ class MapKitHostApi {
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[region, animated],
+      <Object?>[region, edgePadding, animated],
     );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
@@ -2622,6 +2697,13 @@ abstract class MapKitFlutterApi {
   /// `MKMapViewDelegate.mapView(_:didDeselect:)` for a Flutter annotation.
   void onAnnotationDeselect(String annotationId);
 
+  /// A tap on an annotation whose `consumeTapEvents` is set.
+  void onAnnotationTap(String annotationId);
+
+  /// A tap on a cluster while `clusterConsumesTapEvents` is set: the ids of its
+  /// members, in no particular order.
+  void onClusterTap(List<String> annotationIds);
+
   /// A selected `MKMapFeatureAnnotation` (iOS).
   void onMapFeatureSelected(PlatformMapFeature feature);
 
@@ -2802,6 +2884,57 @@ abstract class MapKitFlutterApi {
           final String arg_annotationId = args[0]! as String;
           try {
             api.onAnnotationDeselect(arg_annotationId);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.mapkit_flutter.MapKitFlutterApi.onAnnotationTap$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final String arg_annotationId = args[0]! as String;
+          try {
+            api.onAnnotationTap(arg_annotationId);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.mapkit_flutter.MapKitFlutterApi.onClusterTap$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final List<String> arg_annotationIds = (args[0]! as List<Object?>)
+              .cast<String>();
+          try {
+            api.onClusterTap(arg_annotationIds);
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);

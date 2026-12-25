@@ -104,6 +104,14 @@ void main() {
       check(a == c).isFalse;
     });
 
+    test("hashCode doesn't read the image bytes", () {
+      final bytes = Uint8List.fromList([1, 2, 3]);
+      final icon = MKAnnotationIcon.image(bytes);
+      final before = icon.hashCode;
+      bytes[1] = 9;
+      check(icon.hashCode).equals(before);
+    });
+
     test('images with different pixel ratios never compare equal', () {
       final bytes = Uint8List.fromList([1, 2]);
       final a = MKAnnotationIcon.image(bytes, imagePixelRatio: 2);

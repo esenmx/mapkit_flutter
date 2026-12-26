@@ -1,11 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.10.1 - 2026-12-26
 
 ### Fixed
 
 - macOS: a click on a pin selected it and deselected it again at once, so its
-  callout didn't stay open. All versions since 0.5.0 do this.
+  callout didn't stay open. The cause has been in the code since 0.5.0.
+- macOS: pins with `isDraggable` can be dragged. The map's long press got in the
+  way; it no longer fires on such a pin.
+- iOS: holding a finger on a pin with `consumeTapEvents` for 1.5 seconds, or
+  panning the map from there after a short hold, closed the open callout of
+  another pin.
 
 ## 0.10.0 - 2026-12-26
 

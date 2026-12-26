@@ -71,6 +71,7 @@ it, `onDidFailToLocateUser` reports the failure.
 | `openLookAround` | ✓ | throws `unsupported-platform` |
 | `showsUserTrackingButton` | ✓ | ✓ |
 | `onCameraMove` | continuous | continuous |
+| A tap held for 0.25 to 0.5 seconds | a tap | a tap and a long press |
 
 "Throws" means building `MKMapView` with that setting on macOS throws a
 `MapKitUnsupportedPlatformException` naming it. `openLookAround` is a controller

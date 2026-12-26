@@ -176,7 +176,9 @@ final class const MKMapView({
   /// for every tap on it, as the finger lifts; requires
   /// [clusterConsumesTapEvents].
   ///
-  /// A double tap is two taps, and doesn't zoom the map.
+  /// A double tap is two taps, and doesn't zoom the map. A long press is no
+  /// tap: it goes to [onLongPress]. On macOS, a click held for 0.25 to 0.5
+  /// seconds is both.
   final ValueChanged<Set<MKAnnotationId>>? onClusterTap,
 
   /// Map content failed to load, e.g. no network

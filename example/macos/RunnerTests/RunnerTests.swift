@@ -717,6 +717,34 @@ final class NaturalApiTests: XCTestCase {
         XCTAssertTrue(try host.isAnnotationSelected(annotationId: "plain"))
     }
 
+    func testADragMovesASelectedPinAndNotTheMap() async throws {
+        let messenger = RecordingMessenger()
+        let (host, window) = try await shownMap(messenger, [
+            titledAnnotation(
+                "pin", icon: pngIcon(width: 40, height: 40), latitude: 1, longitude: 1, draggable: true),
+        ])
+        let annotation = try XCTUnwrap(host.annotationsById["pin"])
+        let from = centre(try await shownView(host, annotation))
+        XCTAssertTrue(try host.selectAnnotation(annotationId: "pin"))
+        try await Task.sleep(for: .milliseconds(500))
+        let camera = host.mapView.centerCoordinate.longitude
+
+        try click(window, count: 1, at: from, types: [.leftMouseDown])
+        try await Task.sleep(for: .milliseconds(300))
+        for step in 1...10 {
+            try click(window, count: 1, at: NSPoint(x: from.x + CGFloat(step * 4), y: from.y), types: [.leftMouseDragged])
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try click(window, count: 1, at: NSPoint(x: from.x + 40, y: from.y), types: [.leftMouseUp])
+        try await waitForMapKitsSelection()
+
+        XCTAssertEqual(
+            pinEvents(messenger).filter { $0.contains("Drag") }, ["onAnnotationDragStart pin", "onAnnotationDragEnd pin"])
+        XCTAssertEqual(annotation.coordinate.longitude, 2, accuracy: 0.05)
+        XCTAssertEqual(host.mapView.centerCoordinate.longitude, camera)
+        XCTAssertEqual(messenger.sent("onMapLongPress"), 0)
+    }
+
     func testAClickOnADisabledPinIsAMapTap() async throws {
         let messenger = RecordingMessenger()
         let host = MapKitViewHost(registrar: messenger, id: 0)

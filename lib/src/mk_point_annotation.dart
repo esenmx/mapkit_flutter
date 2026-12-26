@@ -56,7 +56,8 @@ final class MKPointAnnotation({
   ///
   /// MapKit drags only an annotation that is already selected: tap it, then
   /// press and move. It can't be combined with [consumeTapEvents], with which a
-  /// tap doesn't select.
+  /// tap doesn't select. On macOS, a press on such an annotation never calls
+  /// `MKMapView.onLongPress`.
   final bool isDraggable = false,
 
   /// Whether the annotation view is hidden on the map.

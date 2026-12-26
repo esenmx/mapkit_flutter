@@ -391,8 +391,16 @@ class FlutterMapView: MKMapView, PlatformGestureRecognizerDelegate {
     /// `MKMapView` is the delegate of MapKit's own and has these methods privately.
     /// Overriding them there let one click select a pin and deselect it again.
     private final class OwnGestures: NSObject, NSGestureRecognizerDelegate {
-        // FIXME(P1): macOS can't drag a pin. The long press above stops MapKit's
-        // drag, a press recognizer too; without it a selected pin drags (measured).
+        /// Leaves a press on a draggable pin to MapKit: it drags with a press
+        /// recognizer too, and the map's long press would win.
+        func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer, shouldAttemptToRecognizeWith event: NSEvent) -> Bool {
+            guard gestureRecognizer is NSPressGestureRecognizer, let map = gestureRecognizer.view as? MKMapView else {
+                return true
+            }
+            let point = map.convert(event.locationInWindow, from: nil)
+            return TouchHandler.annotationView(at: point, in: map)?.isDraggable != true
+        }
+
         func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer,
                                shouldRecognizeSimultaneouslyWith otherGestureRecognizer: NSGestureRecognizer) -> Bool {
             return true

@@ -453,6 +453,7 @@ final class CameraAndTapTests: XCTestCase {
         let (host, view) = try await shown(pin)
 
         XCTAssertTrue(try host.selectAnnotation(annotationId: "a"))
+        try await Task.sleep(for: .milliseconds(200))
 
         XCTAssertTrue(view.isSelected)
         XCTAssertFalse(view.isEnabled)

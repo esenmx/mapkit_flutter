@@ -860,6 +860,27 @@ final class AnnotationTapTests: XCTestCase {
         messenger.sent.map(\.method).filter { $0.hasPrefix("onAnnotation") || $0 == "onClusterTap" }
     }
 
+    /// MapKit selects a view it has just made before `didSelect`, or some time after.
+    func testADisabledPinStaysSelectableUntilMapKitHasSelectedItsView() async throws {
+        for icon in [PlatformAnnotationIcon(type: .marker), pngIcon()] {
+            let pin = titledAnnotation("a", title: "A", icon: icon, enabled: false)
+            let host = try host(NoopMessenger(), [pin])
+            let annotation = try XCTUnwrap(host.annotationsById["a"])
+            XCTAssertFalse(try view(host, "a").isEnabled)
+
+            XCTAssertTrue(try host.selectAnnotation(annotationId: "a"))
+            let view = try view(host, "a")
+            select(host, view)
+            host.applyViewState(annotation, to: view)
+            try await settle()
+            XCTAssertTrue(view.isEnabled, "or MapKit drops the selection")
+
+            view.setSelected(true, animated: false)
+            try await settle()
+            XCTAssertFalse(view.isEnabled)
+        }
+    }
+
     func testMapKitsSelectionOfAConsumingPinIsATap() async throws {
         let messenger = NoopMessenger()
         let host = try host(messenger, [titledAnnotation("a", title: "A", consumesTaps: true)])

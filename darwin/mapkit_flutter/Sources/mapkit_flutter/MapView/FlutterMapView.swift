@@ -53,8 +53,8 @@ class FlutterMapView: MKMapView, PlatformGestureRecognizerDelegate {
     }
 
     private func registerDefaultAnnotationViews() {
-        self.register(MKMarkerAnnotationView.self, forAnnotationViewWithReuseIdentifier: "FlutterMarkerAnnotationView")
-        self.register(MKAnnotationView.self, forAnnotationViewWithReuseIdentifier: "FlutterCustomAnnotationView")
+        self.register(PinMarkerView.self, forAnnotationViewWithReuseIdentifier: "FlutterMarkerAnnotationView")
+        self.register(PinImageView.self, forAnnotationViewWithReuseIdentifier: "FlutterCustomAnnotationView")
         self.register(MKMarkerAnnotationView.self, forAnnotationViewWithReuseIdentifier: "mapkit.cluster")
     }
 

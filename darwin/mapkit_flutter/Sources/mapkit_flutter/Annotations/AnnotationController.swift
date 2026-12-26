@@ -31,7 +31,6 @@ extension MapKitViewHost {
         let id = annotation.id
         self.revertedSelections.remove(id)
         self.currentlySelectedAnnotation = id
-        view.isEnabled = annotation.isEnabled
         #if os(iOS)
         self.syncCalloutTapGestureRecognizer(for: annotation, on: view)
         #endif
@@ -46,6 +45,7 @@ extension MapKitViewHost {
         let id = annotation.id
         if self.revertedSelections.remove(id) != nil { return }
         self.programmaticSelections.remove(id)
+        view.isEnabled = annotation.isEnabled
         if self.currentlySelectedAnnotation == id {
             self.currentlySelectedAnnotation = nil
         }
@@ -108,7 +108,7 @@ extension MapKitViewHost {
             view = customView
         } else {
             let markerView = self.mapView.dequeueReusableAnnotationView(withIdentifier: "FlutterMarkerAnnotationView", for: annotation) as? MKMarkerAnnotationView
-                ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: "FlutterMarkerAnnotationView")
+                ?? PinMarkerView(annotation: annotation, reuseIdentifier: "FlutterMarkerAnnotationView")
             self.applyMarkerStyle(markerView, annotation.icon)
             view = markerView
         }
@@ -131,8 +131,11 @@ extension MapKitViewHost {
         view.displayPriority = annotation.displayPriority
             .map { MKFeatureDisplayPriority(rawValue: Float($0)) } ?? defaults.displayPriority
         view.collisionMode = annotation.collisionMode.mkMode ?? defaults.collisionMode
-        // MapKit doesn't select a disabled view, but the app may.
-        view.isEnabled = annotation.isEnabled || self.programmaticSelections.contains(annotation.id)
+        // MapKit doesn't select a disabled view, but the app may; the view is
+        // disabled again once it is selected.
+        let isBeingSelected = self.programmaticSelections.contains(annotation.id)
+            || (!view.isSelected && self.isAnnotationSelected(with: annotation.id))
+        view.isEnabled = annotation.isEnabled || isBeingSelected
         #if os(iOS)
         // MapKit's `isEnabled` alone still lets UIKit deliver the touch here.
         view.isUserInteractionEnabled = annotation.isEnabled
@@ -410,6 +413,33 @@ extension MapKitViewHost {
         view.glyphTintColor = icon.glyphTint
     }
 
+}
+
+final class PinImageView: MKAnnotationView {
+    override func setSelected(_ selected: Bool, animated: Bool) {
+        super.setSelected(selected, animated: animated)
+        if selected { self.disableAgainOnceSelected() }
+    }
+}
+
+final class PinMarkerView: MKMarkerAnnotationView {
+    override func setSelected(_ selected: Bool, animated: Bool) {
+        super.setSelected(selected, animated: animated)
+        if selected { self.disableAgainOnceSelected() }
+    }
+}
+
+private extension MKAnnotationView {
+    /// MapKit selects no disabled view, so `selectAnnotation` enables that of a
+    /// disabled pin. Not to be undone in `didSelect`: MapKit may select a new view
+    /// only after that, and then it would find a disabled one and drop the
+    /// selection. A turn later, because MapKit opens the callout after this.
+    func disableAgainOnceSelected() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isSelected, let pin = self.annotation as? FlutterAnnotation else { return }
+            self.isEnabled = pin.isEnabled
+        }
+    }
 }
 
 #if os(iOS)

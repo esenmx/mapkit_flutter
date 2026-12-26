@@ -832,6 +832,7 @@ final class NaturalApiTests: XCTestCase {
         let view = try await shownView(host, try XCTUnwrap(host.annotationsById["a"]))
 
         XCTAssertTrue(try host.selectAnnotation(annotationId: "a"))
+        try await Task.sleep(for: .milliseconds(200))
 
         XCTAssertTrue(view.isSelected)
         XCTAssertFalse(view.isEnabled)

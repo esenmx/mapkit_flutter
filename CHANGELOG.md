@@ -11,6 +11,8 @@
 - iOS: holding a finger on a pin with `consumeTapEvents` for 1.5 seconds, or
   panning the map from there after a short hold, closed the open callout of
   another pin.
+- `selectAnnotation` on a pin with `isEnabled: false` that was just added could
+  return `true` without opening the callout.
 
 ## 0.10.0 - 2026-12-26
 

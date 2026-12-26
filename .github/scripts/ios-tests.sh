@@ -147,22 +147,22 @@ boot_sim() {
   xcrun simctl spawn "$udid" log show --last 1s >/dev/null 2>&1 || true
 }
 
-runtime=$(xcrun simctl list runtimes available -j | jq -r --arg major "$major" '
-  [.runtimes[] | select(.platform == "iOS") | .parts = (.version | split(".") | map(tonumber))
-    | select(.parts[0] == ($major | tonumber))] | sort_by(.parts) | last | .identifier // empty')
-if [ -z "$runtime" ]; then
-  echo "::error::no iOS $major simulator runtime is installed"
-  xcrun simctl list runtimes
-  exit 1
-fi
-udid=$(xcrun simctl create "mapkit_flutter tests" "iPhone 17" "$runtime")
+# Without a runtime, simctl picks the newest one that supports the device. Some
+# don't: GitHub's image has an iOS 27.1 and a 27.2 for the iPhone Duo alone.
+udid=$(xcrun simctl create "mapkit_flutter tests" "iPhone 17")
 cleanup() {
   rm -f integration_test/_all_test.dart
   xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
   xcrun simctl delete "$udid" || true
 }
 trap cleanup EXIT
+runtime=$(xcrun simctl list devices -j | jq -r --arg udid "$udid" \
+  '.devices | to_entries[] | select(any(.value[]; .udid == $udid)) | .key')
 echo "iPhone 17, $runtime, $udid"
+case $runtime in
+  *.iOS-"$major"-*) ;;
+  *) echo "::error::no iOS $major simulator runtime supports the iPhone 17"; xcrun simctl list runtimes; exit 1 ;;
+esac
 cd example
 
 # Xcode's package resolution sometimes hangs: bound it and try once more.

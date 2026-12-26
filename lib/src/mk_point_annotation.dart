@@ -103,7 +103,8 @@ final class MKPointAnnotation({
   /// [consumeTapEvents].
   ///
   /// A double tap is two taps, and doesn't zoom the map. A long press is no
-  /// tap: it goes to `MKMapView.onLongPress`.
+  /// tap: it goes to `MKMapView.onLongPress`. On macOS, a click held for 0.25
+  /// to 0.5 seconds is both.
   final VoidCallback? onTap,
 
   /// Whether taps on the callout bubble are captured and reported to

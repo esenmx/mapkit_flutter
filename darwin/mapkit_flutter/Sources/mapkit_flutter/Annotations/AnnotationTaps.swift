@@ -64,6 +64,14 @@ extension MapKitViewHost {
     @objc func onAnnotationClicked(_ click: AnnotationClickGestureRecognizer) {
         self.deliverTap(on: click.annotation)
     }
+
+    /// Whether the button is still down in a press. MapKit's own press selects
+    /// once the click it waits for gives up, after half a second.
+    func isPressed(_ view: MKAnnotationView) -> Bool {
+        self.mapView.gestureRecognizers.contains {
+            $0 is NSPressGestureRecognizer && ($0.state == .began || $0.state == .changed)
+        }
+    }
     #endif
 }
 
@@ -151,11 +159,17 @@ final class AnnotationClickGestureRecognizer: NSClickGestureRecognizer, NSGestur
         return host.consumesTap(self.annotation)
     }
 
-    /// Makes MapKit's selection and the map's own click fail once this recognizes.
+    /// Makes the map's own click and MapKit's selections fail once this recognizes:
+    /// the one on a click, and the one 0.125 seconds into a press, with the button
+    /// still down. That press also drags pins, so it waits only over one that
+    /// consumes taps. The map's own long press doesn't wait.
     func gestureRecognizer(
         _ recognizer: NSGestureRecognizer, shouldBeRequiredToFailBy other: NSGestureRecognizer
     ) -> Bool {
-        other is NSClickGestureRecognizer
+        if other is NSClickGestureRecognizer { return true }
+        guard other is NSPressGestureRecognizer, other.action != #selector(FlutterMapView.longTap),
+              let host else { return false }
+        return host.consumesTap(self.annotation)
     }
 }
 #endif

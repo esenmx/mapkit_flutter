@@ -23,9 +23,7 @@ extension MapKitViewHost {
             .map { self.programmaticSelections.remove($0.id) != nil } ?? false
         if let annotation = view.annotation, !byApp, self.consumesTap(annotation) {
             self.revertSelection(of: annotation)
-            #if os(iOS)
             if self.isPressed(view) { return }
-            #endif
             self.deliverTap(on: annotation)
             return
         }

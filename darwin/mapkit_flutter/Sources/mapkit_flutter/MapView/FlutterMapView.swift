@@ -379,10 +379,11 @@ class FlutterMapView: MKMapView, PlatformGestureRecognizerDelegate {
         TouchHandler.handleMapTaps(tap: tap, flutterApi: self.flutterApi, in: self)
     }
 
-    // FIXME(P1): macOS can't drag a pin; the map pans instead. MKMapView privately
-    // implements this method and the next one and is the delegate of its own
-    // recognizers, its drag among them, so these replace MapKit's for all of them.
-    // Moving this view's recognizers to a delegate of their own is the likely fix.
+    // FIXME(P1): macOS can't drag a pin; the map pans instead. Two causes, each
+    // measured on a plain MKMapView: the long press above stops MapKit's drag,
+    // which is a press recognizer too, and `true` here lets the map pan along with
+    // it. MKMapView is the delegate of its own recognizers and has this method
+    // privately, so this one replaces MapKit's for all of them.
     func gestureRecognizer(_ gestureRecognizer: PlatformGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: PlatformGestureRecognizer) -> Bool {
         return true

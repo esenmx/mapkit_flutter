@@ -842,6 +842,7 @@ final class NaturalApiTests: XCTestCase {
         XCTAssertTrue(try host.isAnnotationSelected(annotationId: "a"))
     }
 
+    /// MapKit has a press recognizer of its own, 0.125 seconds; the map's takes 0.25.
     func testASlowClickOnAConsumingPinIsOneTap() async throws {
         let messenger = RecordingMessenger()
         let (host, window) = try await shownMap(messenger, [
@@ -851,16 +852,19 @@ final class NaturalApiTests: XCTestCase {
         XCTAssertTrue(try host.selectAnnotation(annotationId: "open"))
         let pin = centre(try await shownView(host, try XCTUnwrap(host.annotationsById["tap"])))
         try await waitForMapKitsSelection()
-        let before = pinEvents(messenger).count
 
-        try click(window, count: 1, at: pin, types: [.leftMouseDown])
-        try await Task.sleep(for: .milliseconds(350))
-        XCTAssertEqual(pinEvents(messenger).dropFirst(before), [], "the button is still down")
-        try click(window, count: 1, at: pin, types: [.leftMouseUp])
-        try await waitForMapKitsSelection()
+        for (held, longPresses) in [(180, 0), (350, 1)] {
+            let before = pinEvents(messenger).count
+            try click(window, count: 1, at: pin, types: [.leftMouseDown])
+            try await Task.sleep(for: .milliseconds(held))
+            XCTAssertEqual(pinEvents(messenger).dropFirst(before), [], "the button is still down after \(held) ms")
+            try click(window, count: 1, at: pin, types: [.leftMouseUp])
+            try await waitForMapKitsSelection()
 
-        XCTAssertEqual(pinEvents(messenger).dropFirst(before), ["onAnnotationTap tap"])
-        XCTAssertTrue(try host.isAnnotationSelected(annotationId: "open"))
+            XCTAssertEqual(pinEvents(messenger).dropFirst(before), ["onAnnotationTap tap"], "held \(held) ms")
+            XCTAssertTrue(try host.isAnnotationSelected(annotationId: "open"), "held \(held) ms")
+            XCTAssertEqual(messenger.sent("onMapLongPress"), longPresses, "held \(held) ms")
+        }
     }
 
     func testALongPressOnAConsumingPinIsNoTap() async throws {
@@ -875,6 +879,30 @@ final class NaturalApiTests: XCTestCase {
 
         XCTAssertEqual(messenger.sent("onMapLongPress"), 1)
         XCTAssertEqual(pinEvents(messenger), [])
+    }
+
+    /// On macOS 27.0 MapKit selects during a press; later the map's own long
+    /// press holds that back, so it is off here.
+    func testASelectionDuringAPressIsNoTap() async throws {
+        let messenger = RecordingMessenger()
+        let (host, window) = try await shownMap(messenger, [tapPin])
+        let pin = centre(try await shownView(host, try XCTUnwrap(host.annotationsById["tap"])))
+        let ownPress = host.mapView.gestureRecognizers.filter { $0.action == #selector(FlutterMapView.longTap) }
+        XCTAssertEqual(ownPress.count, 1)
+        ownPress.forEach { $0.isEnabled = false }
+
+        for held in [350, 900] {
+            let before = pinEvents(messenger).count
+            try click(window, count: 1, at: pin, types: [.leftMouseDown])
+            try await Task.sleep(for: .milliseconds(held))
+            XCTAssertEqual(pinEvents(messenger).dropFirst(before), [], "the button is still down after \(held) ms")
+            try click(window, count: 1, at: pin, types: [.leftMouseUp])
+            try await waitForMapKitsSelection()
+
+            XCTAssertEqual(
+                pinEvents(messenger).dropFirst(before), held < 500 ? ["onAnnotationTap tap"] : [], "held \(held) ms")
+            XCTAssertFalse(try host.isAnnotationSelected(annotationId: "tap"), "held \(held) ms")
+        }
     }
 
     func testAClickOnACalloutIsNoTapOnThePinBelowIt() async throws {

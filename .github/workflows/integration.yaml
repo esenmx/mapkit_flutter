@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
-      - run: sudo xcode-select -s /Applications/Xcode_27.2.app
+      - run: sudo xcode-select -s /Applications/Xcode_27.3.app
       # The macOS 27 tests pass vacuously on an older macOS: fail instead.
       - name: Host is macOS 27+
         run: |
@@ -45,20 +45,25 @@ jobs:
       # Each platform's `flutter build` regenerates the other's
       # FlutterGeneratedPluginSwiftPackage at Flutter's default minimum OS
       # (iOS 15 / macOS 12), below the plugin's 17 / 14: test each platform
-      # right after its own build.
+      # right after its own build. MapKit draws nothing while the display sleeps,
+      # so both macOS steps keep it on (caffeinate ends with the step's shell).
+      # -quiet hides why a test failed: the result bundle still knows.
       - name: macOS native tests
         working-directory: example
         run: |
+          caffeinate -d -u -w $$ &
           flutter build macos --debug
-          xcodebuild test -workspace macos/Runner.xcworkspace -scheme Runner -destination 'platform=macOS' -parallel-testing-enabled NO -quiet SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -resultBundlePath "$RUNNER_TEMP/macos-native.xcresult"
+          xcodebuild test -workspace macos/Runner.xcworkspace -scheme Runner -destination 'platform=macOS' -parallel-testing-enabled NO -quiet SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -resultBundlePath "$RUNNER_TEMP/macos-native.xcresult" || { rc=$?; xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/macos-native.xcresult" | jq -r '.testFailures[] | "\(.testIdentifierString): \(.failureText)"' || true; exit "$rc"; }
       # Run all macOS integration tests in a single app launch, and exit cleanly
-      # if the host hangs at teardown after "All tests passed!". They need the
-      # screen to themselves, which a Mac in use doesn't give them.
+      # if the host hangs at teardown after "All tests passed!". The app opens a
+      # window, also on the Mac of whoever pushes. This step and the next two run
+      # after a red one too, so one failure doesn't hide the rest.
       - name: macOS integration tests
-        if: runner.environment == 'github-hosted'
+        if: ${{ !cancelled() }}
         working-directory: example
         timeout-minutes: 15
         run: |
+          caffeinate -d -u -w $$ &
           set -o pipefail
           bundle=integration_test/_all_test.dart
           trap 'rm -f "$bundle"' EXIT
@@ -99,8 +104,10 @@ jobs:
             [ "$attempt" -eq 2 ] && { echo "::error::integration bundle failed twice"; exit 1; }
           done
       - name: iOS native and integration tests
+        if: ${{ !cancelled() }}
         run: .github/scripts/ios-tests.sh 27
       - name: Pigeon outputs match the schema
+        if: ${{ !cancelled() }}
         # Exclude mapkit_flutter.h: swiftc -emit-objc-header boilerplate varies
         # across Xcode/Swift compiler versions, while the generated Dart, Swift,
         # ObjC (.m), and ffigen config files are deterministic.
@@ -110,7 +117,6 @@ jobs:
           rm -f darwin/mapkit_flutter/Sources/mapkit_flutter_objc_gen/*.o
           git ls-files -z -- '*.dart' | xargs -0 dart format
           git diff --exit-code -- lib/src/ darwin/mapkit_flutter/Sources/mapkit_flutter/messages.g.swift darwin/mapkit_flutter/Sources/mapkit_flutter_objc_gen/messages.g.m example/tool/pigeon/
-      # -quiet hides assertion messages; the result bundles keep them.
       - name: Upload native test results
         if: failure()
         uses: actions/upload-artifact@v7

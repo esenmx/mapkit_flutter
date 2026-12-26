@@ -353,13 +353,13 @@ class FlutterMapView: MKMapView, PlatformGestureRecognizerDelegate {
         // Like iOS taps, a click waits out a double-click, which zooms instead.
         let doubleClickGesture = NSClickGestureRecognizer(target: nil, action: nil)
         doubleClickGesture.numberOfClicksRequired = 2
-        doubleClickGesture.delegate = self
+        doubleClickGesture.delegate = ownGestures
         let clickGesture = NSClickGestureRecognizer(target: self, action: #selector(onTap))
-        clickGesture.delegate = self
+        clickGesture.delegate = ownGestures
         self.addGestureRecognizer(doubleClickGesture)
         self.addGestureRecognizer(clickGesture)
         let pressGesture = NSPressGestureRecognizer(target: self, action: #selector(longTap))
-        pressGesture.delegate = self
+        pressGesture.delegate = ownGestures
         self.addGestureRecognizer(pressGesture)
         #endif
     }
@@ -379,21 +379,30 @@ class FlutterMapView: MKMapView, PlatformGestureRecognizerDelegate {
         TouchHandler.handleMapTaps(tap: tap, flutterApi: self.flutterApi, in: self)
     }
 
-    // FIXME(P1): macOS can't drag a pin; the map pans instead. Two causes, each
-    // measured on a plain MKMapView: the long press above stops MapKit's drag,
-    // which is a press recognizer too, and `true` here lets the map pan along with
-    // it. MKMapView is the delegate of its own recognizers and has this method
-    // privately, so this one replaces MapKit's for all of them.
-    func gestureRecognizer(_ gestureRecognizer: PlatformGestureRecognizer,
-                           shouldRecognizeSimultaneouslyWith otherGestureRecognizer: PlatformGestureRecognizer) -> Bool {
+    #if os(iOS)
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
         return true
     }
+    #elseif os(macOS)
+    private let ownGestures = OwnGestures()
 
-    #if os(macOS)
-    func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer,
-                           shouldRequireFailureOf otherGestureRecognizer: NSGestureRecognizer) -> Bool {
-        (gestureRecognizer as? NSClickGestureRecognizer)?.numberOfClicksRequired == 1
-            && (otherGestureRecognizer as? NSClickGestureRecognizer)?.numberOfClicksRequired == 2
+    /// The delegate of the recognizers added above, never the map itself:
+    /// `MKMapView` is the delegate of MapKit's own and has these methods privately.
+    /// Overriding them there let one click select a pin and deselect it again.
+    private final class OwnGestures: NSObject, NSGestureRecognizerDelegate {
+        // FIXME(P1): macOS can't drag a pin. The long press above stops MapKit's
+        // drag, a press recognizer too; without it a selected pin drags (measured).
+        func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith otherGestureRecognizer: NSGestureRecognizer) -> Bool {
+            return true
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer,
+                               shouldRequireFailureOf otherGestureRecognizer: NSGestureRecognizer) -> Bool {
+            (gestureRecognizer as? NSClickGestureRecognizer)?.numberOfClicksRequired == 1
+                && (otherGestureRecognizer as? NSClickGestureRecognizer)?.numberOfClicksRequired == 2
+        }
     }
     #endif
 }

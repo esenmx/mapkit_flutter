@@ -703,6 +703,20 @@ final class NaturalApiTests: XCTestCase {
         XCTAssertLessThan(host.mapView.camera.centerCoordinateDistance, before * 0.9)
     }
 
+    func testAClickSelectsAPin() async throws {
+        let messenger = RecordingMessenger()
+        let (host, window) = try await shownMap(messenger, [
+            titledAnnotation("plain", title: "P", icon: pngIcon(width: 40, height: 40), latitude: 1, longitude: 1),
+        ])
+        let pin = try await shownView(host, try XCTUnwrap(host.annotationsById["plain"]))
+
+        try click(window, count: 1, at: centre(pin))
+        try await waitForMapKitsSelection()
+
+        XCTAssertEqual(pinEvents(messenger), ["onAnnotationSelect plain"])
+        XCTAssertTrue(try host.isAnnotationSelected(annotationId: "plain"))
+    }
+
     func testAClickOnADisabledPinIsAMapTap() async throws {
         let messenger = RecordingMessenger()
         let host = MapKitViewHost(registrar: messenger, id: 0)

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- macOS: a click on a pin selected it and deselected it again at once, so its
+  callout didn't stay open. All versions since 0.5.0 do this.
+
 ## 0.10.0 - 2026-12-26
 
 ### Breaking

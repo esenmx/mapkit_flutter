@@ -48,8 +48,8 @@ void main() {
   elevation), `MKHybridMapConfiguration`, `MKImageryMapConfiguration`, POI
   filtering, traffic, compass/scale, and user tracking.
 - **Declarative pins & clustering.** `MKPointAnnotation` with system balloon
-  markers, SF Symbol glyphs, custom images, callout/selection/drag callbacks,
-  and native `clusteringIdentifier` grouping.
+  markers, SF Symbol glyphs, custom images, tap/callout/selection/drag
+  callbacks, and native `clusteringIdentifier` grouping with cluster taps.
 - **Vector & tile overlays.** `MKPolyline` (including geodesic and gradient
   strokes), `MKPolygon` with holes, `MKCircle`, and `MKTileOverlay` with
   snapshot compositing.

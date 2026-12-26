@@ -1,5 +1,44 @@
 # Changelog
 
+## Unreleased
+
+### Breaking
+
+- `MKMapViewController.setRegion` takes a new named parameter, `edgePadding`. A
+  class of your own that implements the interface, such as a hand-written fake,
+  has to add it. For generated mocks, run `build_runner` again.
+
+### Added
+
+- **Pins that react at once**: with `consumeTapEvents: true`, a pin calls
+  `onTap` as the finger lifts. `onSelect` comes half a second later, because
+  MapKit first waits for a second tap. The tap doesn't select the pin, and an
+  open callout stays open.
+- **Cluster taps**: `MKMapView(clusterConsumesTapEvents: true, onClusterTap: …)`
+  gets the ids of the pins in the cluster. MapKit then no longer selects the
+  cluster.
+- `MKPointAnnotation.isEnabled`: `false` lets touches through to the pin,
+  overlay or map below, for example where an image is see-through.
+- `MKPointAnnotation.displayPriority` and `collisionMode` choose which pins
+  MapKit hides where they overlap.
+- `MKPointAnnotation.accessibilityLabel` is what a screen reader says instead of
+  the title.
+- `setRegion` and `fitCoordinates` take an `edgePadding` in points, for example
+  to fit a route above a sheet.
+- The guides explain when taps and camera moves report, how to draw a Flutter
+  widget as a pin, how to project coordinates without a round trip, and how to
+  test with real touches.
+
+### Changed
+
+- Comparing pins with image icons is cheaper: hashing an icon no longer reads
+  the image bytes.
+
+### Fixed
+
+- A tap on the enlarged balloon of a selected marker also called the map's
+  `onTap`: only the area of the small balloon counted as the marker.
+
 ## 0.9.1 - 2026-12-26
 
 ### Fixed

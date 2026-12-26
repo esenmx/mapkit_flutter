@@ -1,5 +1,7 @@
 import 'dart:typed_data';
+import 'dart:ui' show ImageByteFormat;
 
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:mapkit_flutter/mapkit_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -106,6 +108,108 @@ Future<Set<MKPointAnnotation>> places({
       onDragEnd: (coordinate) => debugPrint('dropped at $coordinate'),
     ),
   };
+}
+// #endregion
+
+// #region pin-tap
+MKPointAnnotation stop(Coordinate coordinate, VoidCallback open) {
+  return MKPointAnnotation(
+    id: const MKAnnotationId('stop'),
+    coordinate: coordinate,
+    consumeTapEvents: true, // onTap needs it
+    onTap: open, // as the finger lifts
+  );
+}
+// #endregion
+
+// #region cluster-tap
+class const StopsMap({
+  required final MKMapCamera camera,
+  required final Set<MKPointAnnotation> stops, // one clusteringIdentifier
+  super.key,
+}) extends StatefulWidget {
+  @override
+  State<StopsMap> createState() => _StopsMapState();
+}
+
+class _StopsMapState extends State<StopsMap> {
+  MKMapViewController? _controller;
+
+  void _showStops(Set<MKAnnotationId> ids) => _controller?.fitCoordinates([
+    for (final stop in widget.stops)
+      if (ids.contains(stop.id)) stop.coordinate,
+  ], edgePadding: const EdgeInsets.all(48));
+
+  @override
+  Widget build(BuildContext context) {
+    return MKMapView(
+      initialCamera: widget.camera,
+      annotations: widget.stops,
+      clusterConsumesTapEvents: true, // onClusterTap needs it
+      onClusterTap: _showStops,
+      onMapCreated: (controller) => _controller = controller,
+    );
+  }
+}
+// #endregion
+
+// #region widget-icon
+class const FriendMap({
+  required final MKMapCamera camera,
+  required final Widget avatar,
+  super.key,
+}) extends StatefulWidget {
+  @override
+  State<FriendMap> createState() => _FriendMapState();
+}
+
+class _FriendMapState extends State<FriendMap> {
+  final GlobalKey _avatarKey = GlobalKey();
+  MKAnnotationIcon? _icon; // kept, so a rebuild compares no image bytes
+
+  @override
+  void initState() {
+    super.initState();
+    _capture();
+  }
+
+  Future<void> _capture() async {
+    await WidgetsBinding.instance.endOfFrame;
+    final boundary = _avatarKey.currentContext?.findRenderObject();
+    if (boundary is! RenderRepaintBoundary || !mounted) return;
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    final image = await boundary.toImage(pixelRatio: ratio);
+    final data = await image.toByteData(format: ImageByteFormat.png);
+    image.dispose();
+    if (data == null || !mounted) return;
+    final png = Uint8List.sublistView(data);
+    setState(() {
+      _icon = MKAnnotationIcon.image(png, imagePixelRatio: ratio);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        // Behind the map: painted, but not seen. Offstage doesn't paint.
+        RepaintBoundary(key: _avatarKey, child: widget.avatar),
+        Positioned.fill(
+          child: MKMapView(
+            initialCamera: widget.camera,
+            annotations: {
+              if (_icon case final icon?)
+                MKPointAnnotation(
+                  id: const MKAnnotationId('friend'),
+                  coordinate: widget.camera.centerCoordinate,
+                  icon: icon,
+                ),
+            },
+          ),
+        ),
+      ],
+    );
+  }
 }
 // #endregion
 

@@ -36,7 +36,7 @@ Future<void> tour(
 | `camera` | `MKMapView.camera` |
 | `region` | `MKMapView.region` |
 | `setCamera(camera, animated:)` | `setCamera(_:animated:)` |
-| `setRegion(region, animated:)` | `setRegion(_:animated:)` |
+| `setRegion(region, edgePadding:, animated:)` | `setRegion(_:animated:)`, `setVisibleMapRect(_:edgePadding:animated:)` |
 | `setCenter(coordinate, animated:)` | `setCenter(_:animated:)` |
 | `convertToPoint(coordinate)` | `convert(_:toPointTo:)` |
 | `convertToCoordinate(offset)` | `convert(_:toCoordinateFrom:)` |
@@ -60,8 +60,126 @@ exists for the coordinate, and `removeTileOverlay` when the id isn't on the map.
 `MKMapSnapshotter.Options`.
 
 Calls run on an internal serial queue — concurrent calls execute in source
-order. `controller.dispose()` runs automatically when the owning `MKMapView`
-widget unmounts.
+order. `takeSnapshot` and `openLookAround` hold that queue until they finish:
+later calls wait, and so do the updates of the `MKMapView` widget.
+`controller.dispose()` runs automatically when the owning `MKMapView` widget
+unmounts.
+
+### Moving the camera
+
+`setRegion`, `setCenter`, `region` and `fitCoordinates` work in the part of the
+map inside `layoutMargins`. For a single move, `edgePadding` keeps more points
+free, for example above a sheet:
+
+```dart @example /test/doc/controller_and_errors.dart#sheet
+Future<void> showAboveSheet(
+  MKMapViewController controller,
+  Iterable<Coordinate> stops, {
+  required double sheetHeight,
+}) => controller.fitCoordinates(
+  stops,
+  edgePadding: EdgeInsets.fromLTRB(24, 24, 24, sheetHeight + 24),
+);
+```
+
+The Future of a move completes when the move starts. `MKMapView.onCameraIdle`
+says that it ended. MapKit doesn't say who moved the camera, so a move by the
+user and one by your code look alike.
+
+MapKit also picks the duration. To pick it yourself, set the camera on every
+frame:
+
+```dart @example /test/doc/controller_and_errors.dart#fly
+/// Moves to [to] in [animation]'s duration; stop the animation to end early.
+Future<void> fly(
+  MKMapViewController controller,
+  AnimationController animation, {
+  required MKMapCamera to,
+}) async {
+  final from = await controller.camera;
+  if (from == null) return; // not laid out yet
+  final start = from.centerCoordinate;
+  final end = to.centerCoordinate;
+  double lerp(double a, double b, double t) => a + (b - a) * t;
+  // The short way round, for longitude and heading.
+  double turn(double a, double b, double t) =>
+      a + ((b - a) - 360 * ((b - a) / 360).roundToDouble()) * t;
+
+  void step() {
+    final t = Curves.easeInOut.transform(animation.value);
+    controller.setCamera(
+      MKMapCamera(
+        centerCoordinate: Coordinate(
+          latitude: lerp(start.latitude, end.latitude, t),
+          longitude: turn(start.longitude, end.longitude, t),
+        ),
+        // Geometric, so that it zooms at an even speed.
+        distance: from.distance * pow(to.distance / from.distance, t),
+        heading: turn(from.heading, to.heading, t),
+        pitch: lerp(from.pitch, to.pitch, t),
+      ),
+      animated: false,
+    );
+  }
+
+  animation.addListener(step);
+  try {
+    await animation.forward(from: 0).orCancel;
+  } on TickerCanceled {
+    // Stopped or disposed before the end.
+  } finally {
+    animation.removeListener(step);
+  }
+}
+```
+
+Stop the animation when the user touches the map, or the two pull at the camera
+together.
+
+### Projecting without a round trip
+
+`convertToPoint` asks MapKit and answers a frame later. To draw Flutter widgets
+that stick to a moving map, do the math in `onCameraMove`:
+
+```dart @example /test/doc/map_projection.dart#project
+/// Where [coordinate] is on an untilted map, in `convertToPoint`'s points.
+Offset project(
+  Coordinate coordinate, {
+  required MKMapCamera camera,
+  required Size mapSize,
+  EdgeInsets layoutMargins = EdgeInsets.zero,
+}) {
+  double x(Coordinate c) => (c.longitude + 180) / 360;
+  double y(Coordinate c) {
+    final sine = sin(c.latitude * pi / 180);
+    return 0.5 - log((1 + sine) / (1 - sine)) / (4 * pi);
+  }
+
+  final center = camera.centerCoordinate;
+  // MapKit looks down with a vertical field of view of 30 degrees.
+  final metersPerPoint =
+      2 * camera.distance * tan(15 * pi / 180) / mapSize.height;
+  const equator = 40075016.686; // meters
+  final worldPoints =
+      equator * cos(center.latitude * pi / 180) / metersPerPoint;
+  var dx = x(coordinate) - x(center);
+  dx -= dx.roundToDouble(); // the short way across the antimeridian
+  final flat = Offset(dx, y(coordinate) - y(center)) * worldPoints;
+  final heading = camera.heading * pi / 180;
+  return layoutMargins.deflateRect(Offset.zero & mapSize).center +
+      Offset(
+        flat.dx * cos(heading) + flat.dy * sin(heading),
+        flat.dy * cos(heading) - flat.dx * sin(heading),
+      );
+}
+```
+
+It agrees with `convertToPoint` to within 1 % of the distance from the center,
+for cameras from 1.5 to 10,000 km away. Two conditions:
+
+- The map isn't tilted: `isPitchEnabled: false`, or `pitch` 0.
+- You know the margins. Set `insetsLayoutMarginsFromSafeArea: false` on the map
+  and pass the same `layoutMargins` to both.
 
 ### Testing code that uses the controller
 
@@ -83,6 +201,28 @@ void main() {
     verify(controller.setCenter(stop.coordinate)).called(1);
   });
 }
+```
+
+### Real touches in integration tests
+
+`tester.tap` doesn't reach a platform view, and neither does a finger or a tool
+such as `idb`: Flutter's test bindings drop the handler that tells iOS a
+platform view is under the touch
+([flutter/flutter#197036](https://github.com/flutter/flutter/issues/197036)).
+Put it back at the start of the test:
+
+<!-- no-compile -->
+
+```dart
+final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized()
+  ..shouldPropagateDevicePointerEvents = true;
+ui.PlatformDispatcher.instance.onHitTest = (request) {
+  final result = HitTestResult();
+  binding.hitTestInView(result, request.offset, request.view.viewId);
+  return ui.HitTestResponse(
+    hasPlatformView: result.path.any((e) => e.target is NativeHitTestTarget),
+  );
+};
 ```
 
 ## google_maps_flutter-style helpers
@@ -110,9 +250,21 @@ Future<void> frame(
 ```
 
 Zoom levels are a Web-Mercator convenience (`MKMapCamera.withZoomLevel` /
-`camera.zoomLevel`); MapKit's native unit is `distance` in meters. The
-camera-relative helpers throw a `StateError` before the view's first layout, and
-`fitCoordinates` throws an `ArgumentError` for an empty list, a negative
+`camera.zoomLevel`); MapKit's native unit is `distance` in meters. They ignore
+the height of the map and its latitude, and read higher than the zoom of a web
+map: by `log2(8102 / (viewHeight * cos(latitude)))`, 3 to 4 levels on a phone.
+For a value that matches web tiles and clustering packages, use this:
+
+```dart @example /test/doc/map_projection.dart#web-zoom
+/// The zoom level a 512-px web map would show for [camera].
+double webZoom(MKMapCamera camera, double mapHeight) {
+  final latitude = camera.centerCoordinate.latitude * pi / 180;
+  return log(146057 * mapHeight * cos(latitude) / camera.distance) / ln2;
+}
+```
+
+The camera-relative helpers throw a `StateError` before the view's first layout,
+and `fitCoordinates` throws an `ArgumentError` for an empty list, a negative
 `padding` / `minimumSpan`, or a span they widen past what `MKCoordinateSpan`
 allows (180° latitude, 360° longitude).
 
@@ -125,9 +277,13 @@ Misuse fails loudly, in debug and release alike, close to its cause:
   when `MKMapView` builds or updates with negative or non-finite
   `layoutMargins`.
 - **Callbacks that could never fire** throw an `ArgumentError`: `onTap` without
-  `consumeTapEvents`; `onDragStart` / `onDragEnd` without `isDraggable`;
-  `onCalloutTap` without `calloutConsumesTapEvents` or without a `title` or
-  `subtitle`; `onMapFeatureSelected` without `selectableMapFeatures`.
+  `consumeTapEvents`; `onClusterTap` without `clusterConsumesTapEvents`;
+  `onDragStart` / `onDragEnd` without `isDraggable`; `onCalloutTap` without
+  `calloutConsumesTapEvents` or without a `title` or `subtitle`;
+  `onMapFeatureSelected` without `selectableMapFeatures`.
+- **Pin settings that rule each other out** throw an `ArgumentError`:
+  `consumeTapEvents` with `isDraggable`, and `isEnabled: false` with
+  `consumeTapEvents`, `isDraggable` or `calloutConsumesTapEvents`.
 - **Duplicate ids** in one of `MKMapView`'s sets throw an `ArgumentError` when
   the widget builds or updates.
 - **iOS-only settings on macOS** throw a `MapKitUnsupportedPlatformException`
@@ -148,7 +304,7 @@ the native `message` / `details`:
 | `duplicate-id` | `addTileOverlay` with an id already on the map |
 | `invalid-icon` | annotation image bytes that don't decode, or an unknown SF Symbol |
 | `unavailable-poi-category` | a `MKPointOfInterestFilter` naming a category newer than the running OS (iOS 18 / macOS 15 and iOS 27 / macOS 27 values) |
-| `invalid-argument` | a zoom range or camera boundary MapKit rejects |
+| `invalid-argument` | a zoom range or camera boundary MapKit rejects, or an `edgePadding` that leaves no room in the map |
 
 ```dart @example /test/doc/controller_and_errors.dart#snapshot
 Future<void> snapshot(MKMapViewController controller) async {

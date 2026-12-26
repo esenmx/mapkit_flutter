@@ -199,10 +199,162 @@ Future<Set<MKPointAnnotation>> places({
 }
 ```
 
-Annotations sharing a `clusteringIdentifier` cluster natively when they crowd.
 Image bytes the platform can't decode, or an SF Symbol name it doesn't know,
 fail the map update with a `MapKitPlatformException` (`invalid-icon`) instead of
 rendering an invisible or plain pin.
+
+### Taps
+
+A tap selects a pin, opens its callout and calls `onSelect`. That takes about
+half a second after the finger lifts, because MapKit first makes sure it isn't a
+double tap. When the pin should react at once, take the taps yourself:
+
+```dart @example /test/doc/map_and_overlays.dart#pin-tap
+MKPointAnnotation stop(Coordinate coordinate, VoidCallback open) {
+  return MKPointAnnotation(
+    id: const MKAnnotationId('stop'),
+    coordinate: coordinate,
+    consumeTapEvents: true, // onTap needs it
+    onTap: open, // as the finger lifts
+  );
+}
+```
+
+Such a tap doesn't select the pin or close the callout of another one, and a
+double tap is two taps instead of a zoom. A long press still goes to
+`MKMapView.onLongPress`. Held for a second or more, it can close the open
+callout of another pin. `selectAnnotation` can still select the pin. It can't be
+`isDraggable`, though: MapKit drags only a pin that a tap has selected.
+
+A touch a few points beside a pin counts for the pin too, but only MapKit knows
+about it. It reaches `onTap` half a second late, closes an open callout, and
+calls the map's `onTap` as well. If the pin is already selected, only the map's
+`onTap` is called.
+
+### Letting touches through
+
+Every point of a pin's image takes touches, see-through or not: pins drawn as a
+fan or with long shadows cover the ones below. `isEnabled: false` lets touches
+through a pin to the pin, overlay or map beneath it. `selectAnnotation` works on
+it all the same.
+
+### Clusters
+
+Pins that share a `clusteringIdentifier` join into one marker when they crowd. A
+tap selects that marker and Flutter doesn't hear of it, unless the map takes
+cluster taps. This one zooms in on the cluster:
+
+```dart @example /test/doc/map_and_overlays.dart#cluster-tap
+class const StopsMap({
+  required final MKMapCamera camera,
+  required final Set<MKPointAnnotation> stops, // one clusteringIdentifier
+  super.key,
+}) extends StatefulWidget {
+  @override
+  State<StopsMap> createState() => _StopsMapState();
+}
+
+class _StopsMapState extends State<StopsMap> {
+  MKMapViewController? _controller;
+
+  void _showStops(Set<MKAnnotationId> ids) => _controller?.fitCoordinates([
+    for (final stop in widget.stops)
+      if (ids.contains(stop.id)) stop.coordinate,
+  ], edgePadding: const EdgeInsets.all(48));
+
+  @override
+  Widget build(BuildContext context) {
+    return MKMapView(
+      initialCamera: widget.camera,
+      annotations: widget.stops,
+      clusterConsumesTapEvents: true, // onClusterTap needs it
+      onClusterTap: _showStops,
+      onMapCreated: (controller) => _controller = controller,
+    );
+  }
+}
+```
+
+### Pins that disappear
+
+Where pins overlap, MapKit hides the one with the lower `displayPriority`. Image
+pins start at 1000, which is never hidden; markers start lower, so a crowd of
+markers thins out. Set 1000 on a marker that must stay, or a lower value on an
+image that may go. `collisionMode` says which shape counts as overlapping: the
+`rectangle` around the pin, the `circle` in it, or `none`.
+
+A screen reader says a pin's `title`. Give a pin without one, or one whose image
+says more, an `accessibilityLabel`.
+
+### A Flutter widget as icon
+
+Paint the widget once behind the map, and hand MapKit the picture:
+
+```dart @example /test/doc/map_and_overlays.dart#widget-icon
+class const FriendMap({
+  required final MKMapCamera camera,
+  required final Widget avatar,
+  super.key,
+}) extends StatefulWidget {
+  @override
+  State<FriendMap> createState() => _FriendMapState();
+}
+
+class _FriendMapState extends State<FriendMap> {
+  final GlobalKey _avatarKey = GlobalKey();
+  MKAnnotationIcon? _icon; // kept, so a rebuild compares no image bytes
+
+  @override
+  void initState() {
+    super.initState();
+    _capture();
+  }
+
+  Future<void> _capture() async {
+    await WidgetsBinding.instance.endOfFrame;
+    final boundary = _avatarKey.currentContext?.findRenderObject();
+    if (boundary is! RenderRepaintBoundary || !mounted) return;
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    final image = await boundary.toImage(pixelRatio: ratio);
+    final data = await image.toByteData(format: ImageByteFormat.png);
+    image.dispose();
+    if (data == null || !mounted) return;
+    final png = Uint8List.sublistView(data);
+    setState(() {
+      _icon = MKAnnotationIcon.image(png, imagePixelRatio: ratio);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        // Behind the map: painted, but not seen. Offstage doesn't paint.
+        RepaintBoundary(key: _avatarKey, child: widget.avatar),
+        Positioned.fill(
+          child: MKMapView(
+            initialCamera: widget.camera,
+            annotations: {
+              if (_icon case final icon?)
+                MKPointAnnotation(
+                  id: const MKAnnotationId('friend'),
+                  coordinate: widget.camera.centerCoordinate,
+                  icon: icon,
+                ),
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+```
+
+- Load fonts and images first (`precacheImage`), or the picture shows what the
+  first frame had.
+- A shadow is cut off at the widget's edge. Leave padding around it, and move
+  the `anchorPoint` by as much.
+- Pass `imagePixelRatio`, or the pin comes out two or three times too large.
 
 ## Overlays
 

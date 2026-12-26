@@ -4,6 +4,7 @@ import MapKit
 #if os(iOS)
 import Flutter
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 #elseif os(macOS)
 import AppKit
 import FlutterMacOS
@@ -40,7 +41,7 @@ extension MapKitViewHost {
 
     #if os(iOS)
     @objc func onAnnotationTapped(_ tap: AnnotationTapGestureRecognizer) {
-        guard let pin = tap.pin, !self.isPressed(pin) else { return }
+        guard let pin = tap.pin, tap.isTap, !self.isPressed(pin) else { return }
         self.deliverTap(on: tap.annotation)
     }
 
@@ -81,12 +82,21 @@ extension MapKitViewHost {
 /// Sits on the map view: a selected marker's balloon is drawn outside its view's
 /// bounds, and where pins overlap UIKit gives the touch to the view added last,
 /// whichever MapKit draws on top.
-final class AnnotationTapGestureRecognizer: UITapGestureRecognizer, UIGestureRecognizerDelegate {
+///
+/// Not a `UITapGestureRecognizer`: that one fails 1.5 seconds into a touch, and
+/// MapKit's press, which waits for it, then selects the pin and closes another.
+final class AnnotationTapGestureRecognizer: UIGestureRecognizer, UIGestureRecognizerDelegate {
     weak var host: MapKitViewHost?
 
     /// The top-most pin under the finger, and its annotation at that moment.
     private(set) weak var pin: MKAnnotationView?
     private(set) var annotation: MKAnnotation?
+
+    /// Whether the finger lifted on the pin, or close to where it landed, and the
+    /// map didn't take the touch for a pan or a pinch.
+    private(set) var isTap = false
+    private var landing = CGPoint.zero
+    private var isTaken = false
 
     init(host: MapKitViewHost) {
         self.host = host
@@ -109,7 +119,28 @@ final class AnnotationTapGestureRecognizer: UITapGestureRecognizer, UIGestureRec
                 ?? touch.view.map({ pin.isDescendant(of: $0) }) ?? false else { return false }
         self.pin = pin
         self.annotation = pin.annotation
+        self.landing = point
+        self.isTap = false
+        self.isTaken = false
         return true
+    }
+
+    /// One finger only.
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        if (event.touches(for: self) ?? touches).count > 1 { self.state = .failed }
+    }
+
+    /// Recognizes wherever the finger lifts: MapKit's selections must fail.
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let point = touches.first?.location(in: view), let map = host?.mapView, let pin {
+            let slip = hypot(point.x - landing.x, point.y - landing.y)
+            self.isTap = !isTaken && (slip <= 10 || TouchHandler.covers(pin, point, in: map))
+        }
+        self.state = .recognized
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        self.state = .failed
     }
 
     /// Makes MapKit's selection fail once this recognizes: the one on a tap, and
@@ -122,9 +153,11 @@ final class AnnotationTapGestureRecognizer: UITapGestureRecognizer, UIGestureRec
             || (other is UILongPressGestureRecognizer && other.view !== host?.mapView)
     }
 
-    /// Keeps the touch after the map's long press, or MapKit's press takes over.
+    /// UIKit asks this when `other` takes the touch. Never gives it up, or
+    /// MapKit's press takes over and selects.
     override func canBePrevented(by other: UIGestureRecognizer) -> Bool {
-        !(other is UILongPressGestureRecognizer) && super.canBePrevented(by: other)
+        if !(other is UILongPressGestureRecognizer) { self.isTaken = true }
+        return false
     }
 }
 #elseif os(macOS)

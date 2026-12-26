@@ -204,13 +204,21 @@ final class CameraAndTapTests: XCTestCase {
         override func location(in view: UIView?) -> CGPoint { map.convert(point, to: view) }
     }
 
-    /// Whether the map's one tap recognizer takes a touch; if so, it fires.
-    private func tap(_ host: MapKitViewHost, at point: CGPoint, on touched: UIView) throws -> Bool {
+    /// Whether the map's one tap recognizer takes a touch; if so, it fires as the
+    /// finger lifts, at `end` if that is elsewhere.
+    private func tap(
+        _ host: MapKitViewHost, at point: CGPoint, on touched: UIView, liftedAt end: CGPoint? = nil,
+        takenBy other: UIGestureRecognizer? = nil
+    ) throws -> Bool {
         let recognizers = (host.mapView.gestureRecognizers ?? []).compactMap { $0 as? AnnotationTapGestureRecognizer }
         XCTAssertEqual(recognizers.count, 1)
         let recognizer = try XCTUnwrap(recognizers.first)
         let finger = Finger(at: point, in: host.mapView, on: touched)
         guard recognizer.gestureRecognizer(recognizer, shouldReceive: finger) else { return false }
+        if let other { XCTAssertFalse(recognizer.canBePrevented(by: other)) }
+        // Called by hand below: a recognizer fires, and is ready again, only later.
+        recognizer.removeTarget(nil, action: nil)
+        recognizer.touchesEnded([Finger(at: end ?? point, in: host.mapView, on: touched)], with: UIEvent())
         host.onAnnotationTapped(recognizer)
         return true
     }
@@ -244,6 +252,43 @@ final class CameraAndTapTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(200))
         XCTAssertEqual(messenger.sent("onAnnotationTap"), 1)
         XCTAssertEqual(messenger.sent("onClusterTap"), 1)
+    }
+
+    /// The map pans under a finger that moves, unless panning is off.
+    func testAFingerThatSlidesOffAConsumingPinIsNoTap() async throws {
+        let messenger = NoopMessenger()
+        let host = MapKitViewHost(registrar: messenger, id: 0)
+        host.mapView.frame = CGRect(x: 0, y: 0, width: 400, height: 400)
+        try host.updateAnnotations(
+            toAdd: [titledAnnotation("a", icon: pngIcon(width: 40, height: 40), consumesTaps: true)],
+            toChange: [], idsToRemove: [])
+        let pin = host.getAnnotationView(annotation: try XCTUnwrap(host.annotationsById["a"]))
+        place([pin], at: [CGPoint(x: 100, y: 100)], in: host)
+
+        // The pin covers 80 to 120.
+        for (landing, end, taps) in [(85, 118, 1), (118, 126, 2), (118, 160, 2)] {
+            XCTAssertTrue(try tap(host, at: CGPoint(x: landing, y: 100), on: pin, liftedAt: CGPoint(x: end, y: 100)))
+            try await Task.sleep(for: .milliseconds(100))
+            XCTAssertEqual(messenger.sent("onAnnotationTap"), taps, "from \(landing) to \(end)")
+        }
+    }
+
+    func testATouchTheMapTakesForAPanOrPinchIsNoTap() async throws {
+        let messenger = NoopMessenger()
+        let host = MapKitViewHost(registrar: messenger, id: 0)
+        host.mapView.frame = CGRect(x: 0, y: 0, width: 400, height: 400)
+        try host.updateAnnotations(toAdd: [titledAnnotation("a", consumesTaps: true)], toChange: [], idsToRemove: [])
+        let pin = host.getAnnotationView(annotation: try XCTUnwrap(host.annotationsById["a"]))
+        place([pin], at: [CGPoint(x: 100, y: 100)], in: host)
+
+        XCTAssertTrue(try tap(host, at: pin.center, on: pin, takenBy: UIPanGestureRecognizer()))
+        XCTAssertTrue(try tap(host, at: pin.center, on: pin, takenBy: UIPinchGestureRecognizer()))
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(messenger.sent("onAnnotationTap"), 0)
+
+        XCTAssertTrue(try tap(host, at: pin.center, on: pin))
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(messenger.sent("onAnnotationTap"), 1, "the next tap counts")
     }
 
     func testWhereConsumingPinsOverlapTheTopMostOneIsTapped() async throws {

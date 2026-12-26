@@ -222,8 +222,8 @@ MKPointAnnotation stop(Coordinate coordinate, VoidCallback open) {
 
 Such a tap doesn't select the pin or close the callout of another one, and a
 double tap is two taps instead of a zoom. A long press still goes to
-`MKMapView.onLongPress`; on macOS, a click held for 0.25 to 0.5 seconds is both
-a tap and a long press. Held for longer, a press can close the open callout of
+`MKMapView.onLongPress`. On macOS, a click held for 0.25 to 0.5 seconds is both
+a tap and a long press, and one held for longer can close the open callout of
 another pin. `selectAnnotation` can still select the pin. It can't be
 `isDraggable`, though: MapKit drags only a pin that a tap has selected.
 

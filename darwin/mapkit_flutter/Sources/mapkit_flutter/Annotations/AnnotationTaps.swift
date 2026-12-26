@@ -92,8 +92,8 @@ final class AnnotationTapGestureRecognizer: UIGestureRecognizer, UIGestureRecogn
     private(set) weak var pin: MKAnnotationView?
     private(set) var annotation: MKAnnotation?
 
-    /// Whether the finger lifted on the pin, or close to where it landed, and the
-    /// map didn't take the touch for a pan or a pinch.
+    /// Whether one finger alone lifted on the pin, or close to where it landed, and
+    /// the map didn't take the touch for a pan or a pinch.
     private(set) var isTap = false
     private var landing = CGPoint.zero
     private var isTaken = false
@@ -125,13 +125,16 @@ final class AnnotationTapGestureRecognizer: UIGestureRecognizer, UIGestureRecogn
         return true
     }
 
-    /// One finger only.
+    /// Two fingers on pins are no tap. Doesn't fail, or MapKit's press takes over
+    /// and selects the pin under the first one.
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        if (event.touches(for: self) ?? touches).count > 1 { self.state = .failed }
+        if (event.touches(for: self) ?? touches).count > 1 { self.isTaken = true }
     }
 
-    /// Recognizes wherever the finger lifts: MapKit's selections must fail.
+    /// Recognizes once the last finger lifts, wherever that is: MapKit's selections
+    /// must fail.
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard !hasFingersDown(event) else { return }
         if let point = touches.first?.location(in: view), let map = host?.mapView, let pin {
             let slip = hypot(point.x - landing.x, point.y - landing.y)
             self.isTap = !isTaken && (slip <= 10 || TouchHandler.covers(pin, point, in: map))
@@ -140,7 +143,12 @@ final class AnnotationTapGestureRecognizer: UIGestureRecognizer, UIGestureRecogn
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
-        self.state = .failed
+        self.isTaken = true
+        if !hasFingersDown(event) { self.state = .failed }
+    }
+
+    private func hasFingersDown(_ event: UIEvent) -> Bool {
+        (event.touches(for: self) ?? []).contains { $0.phase != .ended && $0.phase != .cancelled }
     }
 
     /// Makes MapKit's selection fail once this recognizes: the one on a tap, and

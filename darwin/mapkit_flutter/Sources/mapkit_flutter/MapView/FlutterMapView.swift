@@ -342,6 +342,7 @@ class FlutterMapView: MKMapView, PlatformGestureRecognizerDelegate {
         let doubleTapGesture = UITapGestureRecognizer(target: self, action: nil)
         doubleTapGesture.numberOfTapsRequired = 2
         let longTapGesture = UILongPressGestureRecognizer(target: self, action: #selector(longTap))
+        longTapGesture.delegate = ownGestures
         let tapGesture = UITapGestureRecognizer(target: self, action: #selector(onTap))
         tapGesture.require(toFail: doubleTapGesture)
         self.addGestureRecognizer(longTapGesture)
@@ -380,9 +381,54 @@ class FlutterMapView: MKMapView, PlatformGestureRecognizerDelegate {
     }
 
     #if os(iOS)
+    /// MapKit's press, if it last began on a pin that it drags. Still set after the
+    /// drag, until the press begins elsewhere.
+    private weak var dragPress: UIGestureRecognizer?
+
+    /// MapKit drags a pin with a press, but only one that was selected before; the
+    /// same press selects the others.
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard super.gestureRecognizerShouldBegin(gestureRecognizer) else { return false }
+        if gestureRecognizer is UILongPressGestureRecognizer {
+            if dragsPin(at: gestureRecognizer.location(in: self)) {
+                dragPress = gestureRecognizer
+            } else if dragPress === gestureRecognizer {
+                dragPress = nil
+            }
+        }
+        return true
+    }
+
+    private func dragsPin(at point: CGPoint) -> Bool {
+        func distance(_ pin: MKAnnotationView) -> CGFloat {
+            let area = pin.convert(pin.bounds, to: self)
+            return hypot(max(area.minX - point.x, 0, point.x - area.maxX), max(area.minY - point.y, 0, point.y - area.maxY))
+        }
+        // MapKit takes the pin nearest to the finger, up to 10 points beside it. A
+        // selected marker's balloon doesn't count.
+        let near = TouchHandler.annotationViews(in: self).filter { $0.isEnabled && distance($0) <= 10 }
+        guard let nearest = near.map(distance).min() else { return false }
+        return near.contains { $0.isDraggable && $0.isSelected && distance($0) == nearest }
+    }
+
+    /// Asked about MapKit's own recognizers, whose delegate is the map. The map
+    /// must not pan along with a dragged pin; any other press leaves it free to move.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
-        return true
+        let pair = [gestureRecognizer, otherGestureRecognizer]
+        guard let dragPress, pair.contains(where: { $0 === dragPress }) else { return true }
+        return pair.allSatisfy { $0 is UILongPressGestureRecognizer }
+    }
+
+    private let ownGestures = OwnGestures()
+
+    /// Lets the map pan, zoom and turn after a long press; it would block them
+    /// until every finger has lifted. A tap still can't follow a long press.
+    private final class OwnGestures: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            !(otherGestureRecognizer is UITapGestureRecognizer)
+        }
     }
     #elseif os(macOS)
     private let ownGestures = OwnGestures()

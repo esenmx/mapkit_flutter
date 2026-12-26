@@ -197,11 +197,20 @@ final class CameraAndTapTests: XCTestCase {
     /// A finger at `point`, in the coordinates of `map`, on `touched`.
     private final class Finger: UITouch {
         let map: UIView, point: CGPoint, touched: UIView
+        var now = Phase.began
         init(at point: CGPoint, in map: UIView, on touched: UIView) {
             (self.map, self.point, self.touched) = (map, point, touched)
         }
         override var view: UIView? { touched }
+        override var phase: Phase { now }
         override func location(in view: UIView?) -> CGPoint { map.convert(point, to: view) }
+    }
+
+    /// An event with every finger a recognizer has, also one that lifts in it.
+    private final class Touches: UIEvent {
+        let fingers: Set<UITouch>
+        init(_ fingers: Set<UITouch>) { self.fingers = fingers }
+        override func touches(for gesture: UIGestureRecognizer) -> Set<UITouch>? { fingers }
     }
 
     /// Whether the map's one tap recognizer takes a touch; if so, it fires as the
@@ -289,6 +298,147 @@ final class CameraAndTapTests: XCTestCase {
         XCTAssertTrue(try tap(host, at: pin.center, on: pin))
         try await Task.sleep(for: .milliseconds(200))
         XCTAssertEqual(messenger.sent("onAnnotationTap"), 1, "the next tap counts")
+    }
+
+    /// MapKit's press waits for this recognizer: if it fails, that press selects the
+    /// pin under the first finger, and the open callout of another one closes.
+    func testTwoFingersOnConsumingPinsAreNoTapAndDecideNothingUntilBothAreUp() async throws {
+        let messenger = NoopMessenger()
+        let host = MapKitViewHost(registrar: messenger, id: 0)
+        host.mapView.frame = CGRect(x: 0, y: 0, width: 400, height: 400)
+        let icon = pngIcon(width: 40, height: 40)
+        try host.updateAnnotations(
+            toAdd: ["a", "b"].map { titledAnnotation($0, icon: icon, consumesTaps: true) }, toChange: [], idsToRemove: [])
+        let pins = try ["a", "b"].map {
+            host.getAnnotationView(annotation: try XCTUnwrap(host.annotationsById[$0]))
+        }
+        let points = [CGPoint(x: 100, y: 100), CGPoint(x: 300, y: 100)]
+        place(pins, at: points, in: host)
+        let recognizer = try XCTUnwrap(
+            (host.mapView.gestureRecognizers ?? []).compactMap { $0 as? AnnotationTapGestureRecognizer }.first)
+        // Called by hand below, as in `tap`.
+        recognizer.removeTarget(nil, action: nil)
+        // Counted, because `state` reads `.possible` again right after `.failed`.
+        var decisions = 0
+        let observation = recognizer.observe(\.state) { _, _ in decisions += 1 }
+        defer { observation.invalidate() }
+
+        for (name, firstUp) in [("lifted", .ended), ("cancelled", .cancelled)] as [(String, UITouch.Phase)] {
+            decisions = 0
+            let fingers = zip(points, pins).map { Finger(at: $0, in: host.mapView, on: $1) }
+            for (index, finger) in fingers.enumerated() {
+                XCTAssertTrue(recognizer.gestureRecognizer(recognizer, shouldReceive: finger))
+                recognizer.touchesBegan([finger], with: Touches(Set(fingers.prefix(index + 1))))
+                XCTAssertEqual(decisions, 0, "\(index + 1) down, before one is \(name)")
+            }
+            fingers[0].now = firstUp
+            if firstUp == .cancelled {
+                recognizer.touchesCancelled([fingers[0]], with: Touches(Set(fingers)))
+            } else {
+                recognizer.touchesEnded([fingers[0]], with: Touches(Set(fingers)))
+            }
+            XCTAssertEqual(decisions, 0, "one \(name), one still down")
+            fingers[1].now = .ended
+            recognizer.touchesEnded([fingers[1]], with: Touches([fingers[1]]))
+            XCTAssertEqual(decisions, 1, "one \(name), then the other lifted")
+            XCTAssertEqual(recognizer.state, .recognized, "one \(name), then the other lifted")
+            host.onAnnotationTapped(recognizer)
+            try await Task.sleep(for: .milliseconds(200))
+            XCTAssertEqual(messenger.sent("onAnnotationTap"), 0, "one \(name), then the other lifted")
+        }
+
+        decisions = 0
+        let only = Finger(at: points[0], in: host.mapView, on: pins[0])
+        XCTAssertTrue(recognizer.gestureRecognizer(recognizer, shouldReceive: only))
+        recognizer.touchesBegan([only], with: Touches([only]))
+        only.now = .cancelled
+        recognizer.touchesCancelled([only], with: Touches([only]))
+        XCTAssertEqual(decisions, 1, "MapKit's recognizers wait until this one has decided")
+
+        XCTAssertTrue(try tap(host, at: points[0], on: pins[0]))
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(messenger.sent("onAnnotationTap"), 1, "the next tap counts")
+    }
+
+    /// A press that has begun blocks every recognizer that no delegate lets run beside it.
+    func testTheMapCanMoveAfterItsLongPressButNoTapFollows() throws {
+        let map = FlutterMapView()
+        // MapKit's own press sits on a view inside the map.
+        let presses = (map.gestureRecognizers ?? []).filter { $0 is UILongPressGestureRecognizer }
+        XCTAssertEqual(presses.count, 1)
+        let press = try XCTUnwrap(presses.first)
+        func runsBeside(_ other: UIGestureRecognizer) -> Bool {
+            press.delegate?.gestureRecognizer?(press, shouldRecognizeSimultaneouslyWith: other) ?? false
+        }
+
+        XCTAssertTrue(runsBeside(UIPanGestureRecognizer()))
+        XCTAssertTrue(runsBeside(UIPinchGestureRecognizer()))
+        XCTAssertTrue(runsBeside(UIRotationGestureRecognizer()))
+        XCTAssertTrue(runsBeside(UILongPressGestureRecognizer()), "MapKit's press on a pin begins first")
+        XCTAssertFalse(runsBeside(UITapGestureRecognizer()))
+    }
+
+    /// MapKit selects a pin with a press, and drags one that was selected before.
+    func testMapKitsPressKeepsTheMapStillOnlyWhereItDragsAPin() throws {
+        final class Press: UILongPressGestureRecognizer {
+            var point = CGPoint.zero
+            override func location(in view: UIView?) -> CGPoint { point }
+        }
+        let host = MapKitViewHost(registrar: NoopMessenger(), id: 0)
+        host.mapView.frame = CGRect(x: 0, y: 0, width: 400, height: 400)
+        let icon = pngIcon(width: 40, height: 40)
+        try host.updateAnnotations(
+            toAdd: [
+                titledAnnotation("plain", icon: icon), titledAnnotation("tap", icon: icon, consumesTaps: true),
+                titledAnnotation("drag", icon: icon, draggable: true), titledAnnotation("beside", icon: icon),
+            ], toChange: [], idsToRemove: [])
+        let pins = try ["plain", "tap", "drag", "beside"].map {
+            host.getAnnotationView(annotation: try XCTUnwrap(host.annotationsById[$0]))
+        }
+        let points = [CGPoint(x: 50, y: 100), CGPoint(x: 150, y: 100), CGPoint(x: 250, y: 100)]
+        place(pins, at: points, in: host)
+        let mapKitsContent = UIView()
+        host.mapView.addSubview(mapKitsContent)
+        let press = Press()
+        mapKitsContent.addGestureRecognizer(press)
+        let map: any UIGestureRecognizerDelegate = host.mapView
+        func begin(at point: CGPoint) {
+            press.point = point
+            XCTAssertEqual(map.gestureRecognizerShouldBegin?(press), true)
+        }
+        func runsBeside(_ other: UIGestureRecognizer) -> Bool? {
+            let answer = map.gestureRecognizer?(press, shouldRecognizeSimultaneouslyWith: other)
+            XCTAssertEqual(map.gestureRecognizer?(other, shouldRecognizeSimultaneouslyWith: press), answer)
+            return answer
+        }
+
+        begin(at: points[0])
+        XCTAssertEqual(runsBeside(UIPanGestureRecognizer()), true, "plain")
+        pins[0].isSelected = true
+        begin(at: points[0])
+        XCTAssertEqual(runsBeside(UIPanGestureRecognizer()), true, "plain, selected")
+        begin(at: points[1])
+        XCTAssertEqual(runsBeside(UIPanGestureRecognizer()), true, "consumes taps")
+        XCTAssertEqual(runsBeside(UITapGestureRecognizer()), true, "a slow tap beside it")
+        begin(at: points[2])
+        XCTAssertEqual(runsBeside(UIPanGestureRecognizer()), true, "draggable, not selected")
+        pins[2].isSelected = true
+        XCTAssertEqual(runsBeside(UIPanGestureRecognizer()), true, "selected by this press")
+
+        // The pin covers 230 to 270.
+        for (x, still) in [(250, true), (279, true), (281, false), (221, true), (219, false)] {
+            begin(at: CGPoint(x: x, y: 100))
+            XCTAssertEqual(runsBeside(UIPanGestureRecognizer()), !still, "pan, pressed at \(x)")
+            XCTAssertEqual(runsBeside(UIPinchGestureRecognizer()), !still, "pinch, pressed at \(x)")
+            XCTAssertEqual(runsBeside(UILongPressGestureRecognizer()), true, "onLongPress, pressed at \(x)")
+        }
+
+        // MapKit takes the pin nearest to the finger: this one covers 275 to 315.
+        place([pins[3]], at: [CGPoint(x: 295, y: 100)], in: host)
+        for (x, still) in [(278, false), (274, false), (271, true)] {
+            begin(at: CGPoint(x: x, y: 100))
+            XCTAssertEqual(runsBeside(UIPanGestureRecognizer()), !still, "pan, pressed at \(x) beside a pin")
+        }
     }
 
     func testWhereConsumingPinsOverlapTheTopMostOneIsTapped() async throws {

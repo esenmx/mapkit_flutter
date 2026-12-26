@@ -170,6 +170,10 @@ final class const MKMapView({
   final void Function(CLLocationCoordinate2D coordinate)? onTap,
 
   /// Called when the user long-presses the map at `coordinate`.
+  ///
+  /// On iOS the finger can then go on to move the map. One that picks up an
+  /// annotation with [MKPointAnnotation.isDraggable] calls this too, after
+  /// [MKPointAnnotation.onDragStart], if it rests for half a second.
   final void Function(CLLocationCoordinate2D coordinate)? onLongPress,
 
   /// Called with the ids of a cluster's annotations, in no particular order,

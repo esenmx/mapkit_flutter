@@ -161,8 +161,8 @@ final class MKPointAnnotation({
       throw ArgumentError.value(
         isDraggable,
         'isDraggable',
-        'requires consumeTapEvents: false, because MapKit drags only an '
-            'annotation that a tap has selected',
+        'requires consumeTapEvents: false, because MapKit drags only a '
+            "selected annotation, and a tap doesn't select this one",
       );
     }
     if (!isEnabled) {

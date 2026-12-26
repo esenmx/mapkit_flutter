@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- iOS: the finger can go on to move the map after `onLongPress`. Before, the map
+  stood still until the finger lifted.
+- iOS: a two-finger tap with both fingers on pins with `consumeTapEvents` no
+  longer zooms the map out.
+
+### Fixed
+
+- iOS: once a finger had rested on the map for half a second, the map didn't
+  pan, zoom or turn until every finger had lifted.
+- iOS: with a finger resting on a pin with `consumeTapEvents`, a second finger
+  on another such pin closed the open callout of a third pin.
+- iOS: a selected pin with `isDraggable` that you began to drag 0.2 to 0.5
+  seconds after touching it was dropped at once, and the map panned along.
+
 ## 0.10.1 - 2026-12-26
 
 ### Fixed

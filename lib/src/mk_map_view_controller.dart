@@ -64,9 +64,6 @@ abstract interface class MKMapViewEventSink {
 /// ```dart
 /// @GenerateNiceMocks([MockSpec<MKMapViewController>()])
 /// void main() {
-///   // Nice mocks need a dummy for each non-nullable return type.
-///   setUpAll(() => provideDummy<MKMapCamera>(someCamera));
-///
 ///   final controller = MockMKMapViewController();
 ///   when(controller.camera).thenAnswer((_) async => someCamera);
 /// }

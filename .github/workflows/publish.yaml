@@ -40,4 +40,5 @@ jobs:
         with: { channel: stable }
       - run: flutter pub get
       - uses: dart-lang/setup-dart@v1
+        with: { cache: false }
       - run: flutter pub publish --force

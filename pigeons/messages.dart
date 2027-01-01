@@ -680,9 +680,6 @@ abstract class MapKitHostApi {
   /// created.
   void initialize(PlatformMapViewCreationParams params);
 
-  // Pigeon API methods don't support named parameters, so the `animated`
-  // bools below must stay positional.
-
   /// `MKMapView.setCamera(_:animated:)`.
   void setCamera(PlatformMapCamera camera, bool animated);
 
@@ -744,13 +741,15 @@ abstract class MapKitHostApi {
   bool isAnnotationSelected(String annotationId);
 
   /// Throws: `snapshot-failed`.
-  // @asyncCallback, not @async: pigeon's async-throws host handlers capture the non-Sendable api/reply in a Task, which Swift 6 rejects.
+  // @asyncCallback, not @async: `dispose` has to answer a call that still
+  // waits on Apple's servers.
   @asyncCallback
   Uint8List takeSnapshot(PlatformSnapshotOptions options);
 
   /// False when no scene exists. Throws: `look-around-failed`,
   /// `unsupported-platform` (macOS).
-  // @asyncCallback, not @async: pigeon's async-throws host handlers capture the non-Sendable api/reply in a Task, which Swift 6 rejects.
+  // @asyncCallback, not @async: `dispose` has to answer a call that still
+  // waits on Apple's servers.
   @asyncCallback
   bool openLookAround(PlatformCoordinate coordinate);
 

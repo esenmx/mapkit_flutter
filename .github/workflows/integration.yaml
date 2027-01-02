@@ -1,11 +1,22 @@
 name: Integration
 
 # Everything that needs a Mac, in one job: macOS runners are scarce. A push starts
-# it only when it changes pubspec.yaml, as every release does, or this file.
+# it when it changes native code, what tests it, or pubspec.yaml, as every release
+# does; any other Dart change waits for the release or the weekly run.
 on:
   push:
     branches: [main]
-    paths: [pubspec.yaml, .github/workflows/integration.yaml]
+    paths:
+      - pubspec.yaml
+      - darwin/**
+      - pigeons/**
+      - example/pubspec.yaml
+      - example/ios/**
+      - example/macos/**
+      - example/integration_test/**
+      - example/tool/pigeon/**
+      - .github/scripts/**
+      - .github/workflows/integration.yaml
   pull_request:
     branches: [main]
   schedule:
@@ -24,6 +35,10 @@ jobs:
     name: apple (archives, native and integration tests on iOS + macOS)
     runs-on: xcode-27
     timeout-minutes: 90
+    env:
+      # Flutter hands FLUTTER_XCODE_* to xcodebuild as build settings. With the
+      # same settings and build folder, native and integration tests share a build.
+      FLUTTER_XCODE_SWIFT_TREAT_WARNINGS_AS_ERRORS: 'YES'
     steps:
       - uses: actions/checkout@v7
       - run: sudo xcode-select -s /Applications/Xcode_27.3.app
@@ -52,12 +67,12 @@ jobs:
         working-directory: example
         run: |
           caffeinate -d -u -w $$ &
-          flutter build macos --debug
-          xcodebuild test -workspace macos/Runner.xcworkspace -scheme Runner -destination 'platform=macOS' -parallel-testing-enabled NO -quiet SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -resultBundlePath "$RUNNER_TEMP/macos-native.xcresult" || { rc=$?; xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/macos-native.xcresult" | jq -r '.testFailures[] | "\(.testIdentifierString): \(.failureText)"' || true; exit "$rc"; }
+          flutter build macos --debug --config-only
+          build=$PWD/build/macos
+          xcodebuild test -workspace macos/Runner.xcworkspace -scheme Runner -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO -quiet -derivedDataPath "$build" OBJROOT="$build/Build/Intermediates.noindex" SYMROOT="$build/Build/Products" COMPILER_INDEX_STORE_ENABLE=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -resultBundlePath "$RUNNER_TEMP/macos-native.xcresult" || { rc=$?; xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/macos-native.xcresult" | jq -r '.testFailures[] | "\(.testIdentifierString): \(.failureText)"' || true; exit "$rc"; }
       # Run all macOS integration tests in a single app launch, and exit cleanly
-      # if the host hangs at teardown after "All tests passed!". The app opens a
-      # window, also on the Mac of whoever pushes. This step and the next two run
-      # after a red one too, so one failure doesn't hide the rest.
+      # if the host hangs at teardown after "All tests passed!". This step and the
+      # next two run after a red one too, so one failure doesn't hide the rest.
       - name: macOS integration tests
         if: ${{ !cancelled() }}
         working-directory: example

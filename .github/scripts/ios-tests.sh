@@ -168,10 +168,21 @@ cd example
 # Xcode's package resolution sometimes hangs: bound it and try once more.
 bounded 300 flutter build ios --config-only --simulator \
   || bounded 300 flutter build ios --config-only --simulator
+# Flutter's own settings for a simulator: `flutter test` below reuses this build.
+export FLUTTER_XCODE_SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+native_tests() {
+  xcodebuild "$@" -workspace ios/Runner.xcworkspace -scheme Runner -sdk iphonesimulator \
+    -destination "id=$udid" -parallel-testing-enabled NO -quiet \
+    BUILD_DIR="$PWD/build/ios" ONLY_ACTIVE_ARCH=YES ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO \
+    SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+}
+# For ten minutes after its first start a simulator keeps GitHub's three cores
+# busy, and a build takes three times as long: build first, start it then.
+native_tests build-for-testing
+echo "Built the native tests; starting the simulator"
 boot_sim
-xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner \
-  -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO -quiet \
-  SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -resultBundlePath "$results/ios-native.xcresult" || {
+echo "Running the native tests"
+native_tests test-without-building -resultBundlePath "$results/ios-native.xcresult" || {
   rc=$?
   # -quiet hides why a test failed: the result bundle still knows.
   xcrun xcresulttool get test-results summary --path "$results/ios-native.xcresult" \
